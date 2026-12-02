@@ -4,11 +4,17 @@ import { useMemo, useState } from "react";
 import { cn } from "cn";
 import { ProductCard } from "./product-card";
 import { ProductModal } from "./product-modal";
-import type { Product } from "@/lib/api/types";
+import type { Product, StoreTheme } from "@/lib/api/types";
 
 const ALL = "Todas";
 
-export function StoreCatalog({ products }: { products: Product[] }) {
+export function StoreCatalog({
+  products,
+  theme,
+}: {
+  products: Product[];
+  theme: StoreTheme;
+}) {
   const categories = useMemo(() => {
     const unique = Array.from(new Set(products.map((p) => p.category)));
     return [ALL, ...unique];
@@ -59,7 +65,11 @@ export function StoreCatalog({ products }: { products: Product[] }) {
         </div>
       )}
 
-      <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+      <ProductModal
+        product={selectedProduct}
+        theme={theme}
+        onClose={() => setSelectedProduct(null)}
+      />
     </section>
   );
 }

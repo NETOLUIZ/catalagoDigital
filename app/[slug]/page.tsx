@@ -34,7 +34,7 @@ export default async function StorePage({ params }: StorePageProps) {
     <ThemeScope theme={store.theme} className="flex min-h-screen flex-col">
       <StoreTopbar slug={store.slug} name={store.name} tagline={store.tagline} />
       <MarqueeStrip />
-      <StoreCatalog products={store.products} />
+      <StoreCatalog products={store.products} theme={store.theme} />
     </ThemeScope>
   );
 }

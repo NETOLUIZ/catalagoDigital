@@ -13,7 +13,7 @@ import {
 import { resolveImageUrl } from "@/lib/api/env";
 import { readableTextColor } from "@/lib/color";
 import { useCartStore } from "@/lib/store/cart-store";
-import type { Product } from "@/lib/api/types";
+import type { Product, StoreTheme } from "@/lib/api/types";
 
 const KIND_ICON = {
   SHIRT: Shirt,
@@ -24,10 +24,11 @@ const KIND_ICON = {
 
 interface ProductModalProps {
   product: Product | null;
+  theme: StoreTheme;
   onClose: () => void;
 }
 
-export function ProductModal({ product, onClose }: ProductModalProps) {
+export function ProductModal({ product, theme, onClose }: ProductModalProps) {
   const reduceMotion = useReducedMotion();
   const addLine = useCartStore((state) => state.addLine);
   const [colorIndex, setColorIndex] = useState(0);
@@ -90,6 +91,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
     <Dialog open={!!product} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         showCloseButton={false}
+        data-theme={theme.toLowerCase()}
         className="max-w-md overflow-hidden rounded-2xl border-none bg-store-surface p-0 text-store-fg ring-0 sm:max-w-md"
       >
         {product && activeColor && (
