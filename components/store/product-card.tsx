@@ -18,9 +18,10 @@ const KIND_ICON = {
 interface ProductCardProps {
   product: Product;
   index: number;
+  onSelect: (product: Product) => void;
 }
 
-export function ProductCard({ product, index }: ProductCardProps) {
+export function ProductCard({ product, index, onSelect }: ProductCardProps) {
   const reduceMotion = useReducedMotion();
   const cardRef = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
@@ -59,7 +60,7 @@ export function ProductCard({ product, index }: ProductCardProps) {
   });
 
   return (
-    <motion.article
+    <motion.div
       ref={cardRef}
       initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
       whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
@@ -68,13 +69,28 @@ export function ProductCard({ product, index }: ProductCardProps) {
       onMouseEnter={() => setHovered(true)}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
+      role={product.active ? "button" : undefined}
+      tabIndex={product.active ? 0 : undefined}
+      aria-label={product.active ? `Ver detalhes de ${product.name}` : undefined}
+      onClick={product.active ? () => onSelect(product) : undefined}
+      onKeyDown={
+        product.active
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect(product);
+              }
+            }
+          : undefined
+      }
       style={{
         transformPerspective: 600,
         rotateX: reduceMotion ? 0 : tilt.x,
         rotateY: reduceMotion ? 0 : tilt.y,
       }}
       className={cn(
-        "group relative flex flex-col gap-2 rounded-xl border border-store-border bg-store-surface p-3",
+        "group relative flex flex-col gap-2 rounded-xl border border-store-border bg-store-surface p-3 outline-none",
+        product.active && "cursor-pointer focus-visible:ring-2 focus-visible:ring-store-accent",
         !product.active && "opacity-70"
       )}
     >
@@ -118,6 +134,6 @@ export function ProductCard({ product, index }: ProductCardProps) {
 
       <h3 className="font-store-display text-base leading-tight">{product.name}</h3>
       <p className="font-store-body text-sm text-store-muted">{price}</p>
-    </motion.article>
+    </motion.div>
   );
 }

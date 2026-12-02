@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { cn } from "cn";
 import { ProductCard } from "./product-card";
+import { ProductModal } from "./product-modal";
 import type { Product } from "@/lib/api/types";
 
 const ALL = "Todas";
@@ -14,6 +15,7 @@ export function StoreCatalog({ products }: { products: Product[] }) {
   }, [products]);
 
   const [active, setActive] = useState(ALL);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const filtered = active === ALL ? products : products.filter((p) => p.category === active);
 
   return (
@@ -47,10 +49,17 @@ export function StoreCatalog({ products }: { products: Product[] }) {
       ) : (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
           {filtered.map((product, index) => (
-            <ProductCard key={product.id} product={product} index={index} />
+            <ProductCard
+              key={product.id}
+              product={product}
+              index={index}
+              onSelect={setSelectedProduct}
+            />
           ))}
         </div>
       )}
+
+      <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
     </section>
   );
 }

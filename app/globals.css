@@ -55,6 +55,7 @@
   --color-store-accent: var(--store-accent);
   --color-store-accent-foreground: var(--store-accent-fg);
   --color-store-border: var(--store-border);
+  --color-store-danger: var(--store-danger);
   --font-store-display: var(--store-font-display);
   --font-store-body: var(--store-font-body);
 }
@@ -141,6 +142,7 @@
   --store-accent: #7a5c1a;
   --store-accent-fg: #ffffff;
   --store-border: #e4dac8;
+  --store-danger: #dc2626;
   --store-font-display: var(--font-refined-display);
   --store-font-body: var(--font-refined-body);
 }
@@ -153,6 +155,7 @@
   --store-accent: #a3e635;
   --store-accent-fg: #0b0b0c;
   --store-border: #2a2b2e;
+  --store-danger: #f87171;
   --store-font-display: var(--font-street-display);
   --store-font-body: var(--font-street-body);
 }
