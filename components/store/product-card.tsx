@@ -68,13 +68,11 @@ export function ProductCard({ product, index }: ProductCardProps) {
       onMouseEnter={() => setHovered(true)}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      style={
-        reduceMotion
-          ? undefined
-          : {
-              transform: `perspective(600px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
-            }
-      }
+      style={{
+        transformPerspective: 600,
+        rotateX: reduceMotion ? 0 : tilt.x,
+        rotateY: reduceMotion ? 0 : tilt.y,
+      }}
       className={cn(
         "group relative flex flex-col gap-2 rounded-xl border border-store-border bg-store-surface p-3",
         !product.active && "opacity-70"
