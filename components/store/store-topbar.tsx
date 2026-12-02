@@ -33,11 +33,11 @@ export function StoreTopbar({ slug, name, tagline }: StoreTopbarProps) {
       <button
         type="button"
         aria-label={`Abrir carrinho, ${count} ${count === 1 ? "item" : "itens"}`}
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-store-border text-store-fg"
+        className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-transparent text-store-fg shadow-lg shadow-black/20 transition-shadow hover:shadow-xl"
       >
         <ShoppingCart className="h-5 w-5" aria-hidden="true" />
         {count > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-store-accent px-1 text-xs font-bold text-store-accent-foreground">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-store-accent px-1 text-xs font-bold text-store-accent-foreground shadow-sm">
             {count}
           </span>
         )}

@@ -21,7 +21,7 @@ export function StoreCatalog({ products }: { products: Product[] }) {
       <div
         role="tablist"
         aria-label="Categorias"
-        className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1"
+        className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2"
       >
         {categories.map((category) => (
           <button
@@ -31,10 +31,10 @@ export function StoreCatalog({ products }: { products: Product[] }) {
             aria-selected={active === category}
             onClick={() => setActive(category)}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border px-4 text-sm font-medium transition-colors",
+              "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-6 text-sm font-medium shadow-md shadow-black/10 transition-shadow hover:shadow-lg",
               active === category
-                ? "border-store-accent bg-store-accent text-store-accent-foreground"
-                : "border-store-border text-store-fg hover:border-store-accent"
+                ? "bg-store-accent text-store-accent-foreground"
+                : "bg-transparent text-store-fg"
             )}
           >
             {category}
