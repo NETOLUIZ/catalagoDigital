@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Package, Shirt } from "lucide-react";
+import { cn } from "cn";
+import { resolveImageUrl } from "@/lib/api/env";
+import { readableTextColor } from "@/lib/color";
+import type { Product } from "@/lib/api/types";
+
+const KIND_ICON = {
+  SHIRT: Shirt,
+  PANTS: Package,
+  CAP: Package,
+  GENERIC: Package,
+} as const;
+
+interface ProductCardProps {
+  product: Product;
+  index: number;
+}
+
+export function ProductCard({ product, index }: ProductCardProps) {
+  const reduceMotion = useReducedMotion();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState(false);
+  const [colorIndex, setColorIndex] = useState(0);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!hovered || reduceMotion || product.colors.length < 2) return;
+    const id = setInterval(() => {
+      setColorIndex((i) => (i + 1) % product.colors.length);
+    }, 650);
+    return () => clearInterval(id);
+  }, [hovered, reduceMotion, product.colors.length]);
+
+  function handleMouseMove(event: MouseEvent<HTMLDivElement>) {
+    if (reduceMotion) return;
+    const rect = cardRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const px = (event.clientX - rect.left) / rect.width;
+    const py = (event.clientY - rect.top) / rect.height;
+    setTilt({ x: (py - 0.5) * -10, y: (px - 0.5) * 10 });
+  }
+
+  function handleMouseLeave() {
+    setHovered(false);
+    setColorIndex(0);
+    setTilt({ x: 0, y: 0 });
+  }
+
+  const activeColor = product.colors[colorIndex] ?? product.colors[0];
+  const image = resolveImageUrl(activeColor?.imageUrl ?? product.imageUrl);
+  const Icon = KIND_ICON[product.kind];
+  const price = product.price.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+
+  return (
+    <motion.article
+      ref={cardRef}
+      initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
+      whileInView={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-10% 0px" }}
+      transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.4) }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={
+        reduceMotion
+          ? undefined
+          : {
+              transform: `perspective(600px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+            }
+      }
+      className={cn(
+        "group relative flex flex-col gap-2 rounded-xl border border-store-border bg-store-surface p-3",
+        !product.active && "opacity-70"
+      )}
+    >
+      {hovered && !reduceMotion && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-xl opacity-60"
+          style={{
+            background: `radial-gradient(180px circle at ${50 + tilt.y * 3}% ${
+              50 - tilt.x * 3
+            }%, color-mix(in oklch, var(--store-accent), transparent 70%), transparent 70%)`,
+          }}
+        />
+      )}
+
+      <div
+        className="relative flex aspect-square items-center justify-center overflow-hidden rounded-lg"
+        style={{ backgroundColor: image ? undefined : activeColor?.hex }}
+      >
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- host do uploads é dinâmico (NEXT_PUBLIC_API_URL por ambiente)
+          <img
+            src={image}
+            alt={`${product.name} na cor ${activeColor?.name}`}
+            className="h-full w-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <Icon
+            className="h-12 w-12"
+            style={{ color: readableTextColor(activeColor?.hex) }}
+            aria-hidden="true"
+          />
+        )}
+        {!product.active && (
+          <span className="absolute left-2 top-2 rounded-full bg-store-bg/90 px-2 py-1 text-xs font-bold text-store-fg">
+            Esgotado
+          </span>
+        )}
+      </div>
+
+      <h3 className="font-store-display text-base leading-tight">{product.name}</h3>
+      <p className="font-store-body text-sm text-store-muted">{price}</p>
+    </motion.article>
+  );
+}
