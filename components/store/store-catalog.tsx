@@ -31,7 +31,7 @@ export function StoreCatalog({ products }: { products: Product[] }) {
             aria-selected={active === category}
             onClick={() => setActive(category)}
             className={cn(
-              "inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-6 text-sm font-medium shadow-md shadow-black/10 transition-shadow hover:shadow-lg",
+              "inline-flex min-h-11 min-w-20 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-6 text-sm font-medium shadow-md shadow-black/10 transition-shadow hover:shadow-lg",
               active === category
                 ? "bg-store-accent text-store-accent-foreground"
                 : "bg-transparent text-store-fg"
