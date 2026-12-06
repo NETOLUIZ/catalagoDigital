@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Search } from "lucide-react";
 import { cn } from "cn";
-import { listProducts, setProductActive } from "@/lib/api/admin";
+import { getStore, listProducts, setProductActive } from "@/lib/api/admin";
 import { resolveImageUrl } from "@/lib/api/env";
 import { effectivePrice, formatBRL, hasPromo, isProductAvailable } from "@/lib/catalog";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { PageHeader, Toggle, errorMessage, inputClass } from "@/components/admin/ui";
+import { StoreLink } from "@/components/admin/store-link";
 import type { Product } from "@/lib/api/types";
 
 export default function ProdutosPage() {
@@ -18,6 +19,7 @@ export default function ProdutosPage() {
   const [query, setQuery] = useState("");
 
   const products = useQuery({ queryKey: ["admin-products"], queryFn: () => listProducts(token) });
+  const store = useQuery({ queryKey: ["admin-store", token], queryFn: () => getStore(token) });
 
   const toggle = useMutation({
     mutationFn: (p: Product) => setProductActive(token, p.id, !p.active),
@@ -47,6 +49,8 @@ export default function ProdutosPage() {
           </Link>
         }
       />
+
+      {store.data && <StoreLink slug={store.data.slug} storeName={store.data.name} />}
 
       <div className="relative mb-4 max-w-md">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-store-muted" aria-hidden="true" />

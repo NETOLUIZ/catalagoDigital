@@ -19,6 +19,7 @@ import { formatBRL } from "@/lib/catalog";
 import { formatDate, invoiceStatusLabel } from "@/lib/billing";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { BrandEditor } from "@/components/admin/brand-editor";
+import { StoreLink } from "@/components/admin/store-link";
 import { Button, Field, PageHeader, Section, Toggle, errorMessage, inputClass } from "@/components/admin/ui";
 import type { Invoice, InvoiceStatus, SuperStoreDetail } from "@/lib/api/types";
 
@@ -57,6 +58,7 @@ export default function LojaDetalhePage() {
           {errorMessage(store.error)}
         </p>
       )}
+      {store.data && <StoreLink slug={store.data.slug} storeName={store.data.name} />}
       {store.data && (
         <div className="flex flex-col gap-6">
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
