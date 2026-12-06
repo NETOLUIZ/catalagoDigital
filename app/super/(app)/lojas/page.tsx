@@ -12,6 +12,8 @@ import { useAuthStore } from "@/lib/store/auth-store";
 import { Button, Field, PageHeader, Section, errorMessage, inputClass } from "@/components/admin/ui";
 
 /** "Loja da Ana Moda" → "loja-da-ana-moda" */
+const RESERVED_SLUGS = ["painel", "super", "api", "uploads", "login", "admin", "_next"];
+
 function slugify(text: string) {
   return text
     .normalize("NFD")
@@ -122,14 +124,35 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
     },
   });
 
-  const valid =
-    form.name.trim().length >= 2 && form.slug.length >= 3 && form.ownerEmail.includes("@") && form.ownerPassword.length >= 8;
+  // Mostra o que falta em vez de deixar o botão travado sem explicação.
+  const [tried, setTried] = useState(false);
+  const whatsDigits = (form.whatsapp ?? "").replace(/\D/g, "");
+  const errors = {
+    name: form.name.trim().length < 2 ? "Digite o nome da loja" : null,
+    slug:
+      form.slug.length < 3
+        ? "Mínimo 3 letras"
+        : RESERVED_SLUGS.includes(form.slug)
+          ? "Esse endereço é reservado"
+          : null,
+    ownerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.ownerEmail.trim()) ? null : "E-mail inválido",
+    ownerPassword: form.ownerPassword.length < 8 ? "Senha com pelo menos 8 caracteres" : null,
+    whatsapp:
+      whatsDigits && (whatsDigits.length < 12 || whatsDigits.length > 13) ? "Use DDI + DDD + número, ex.: 55 85 99999-9999" : null,
+  };
+  const valid = Object.values(errors).every((e) => !e);
+  const show = (key: keyof typeof errors) => (tried ? errors[key] : null);
+
+  function submit() {
+    setTried(true);
+    if (valid) create.mutate();
+  }
 
   return (
     <div className="mb-8">
       <Section title="Nova loja" hint="Cria a vitrine e o acesso do dono ao painel. Envie o e-mail e a senha para o cliente.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Nome da loja">
+          <Field label="Nome da loja" error={show("name")}>
             {(id) => (
               <input
                 id={id}
@@ -143,7 +166,7 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
               />
             )}
           </Field>
-          <Field label="Endereço da vitrine" hint={form.slug ? `Vitrine: /${form.slug}` : "Letras minúsculas, números e hífen"}>
+          <Field label="Endereço da vitrine" error={show("slug")} hint={form.slug ? `Vitrine: /${form.slug}` : "Letras minúsculas, números e hífen"}>
             {(id) => (
               <input
                 id={id}
@@ -157,7 +180,7 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
               />
             )}
           </Field>
-          <Field label="E-mail do dono (login)">
+          <Field label="E-mail do dono (login)" error={show("ownerEmail")}>
             {(id) => (
               <input
                 id={id}
@@ -169,7 +192,7 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
               />
             )}
           </Field>
-          <Field label="Senha inicial do dono" hint="Mínimo 8 caracteres. O dono pode pedir troca depois.">
+          <Field label="Senha inicial do dono" error={show("ownerPassword")} hint="Mínimo 8 caracteres. O dono pode pedir troca depois.">
             {(id) => (
               <input
                 id={id}
@@ -181,7 +204,7 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
               />
             )}
           </Field>
-          <Field label="WhatsApp da loja (opcional)" hint="Com DDI e DDD. O dono pode mudar no painel.">
+          <Field label="WhatsApp da loja (opcional)" error={show("whatsapp")} hint="Com DDI e DDD. O dono pode mudar no painel.">
             {(id) => (
               <input
                 id={id}
@@ -199,7 +222,7 @@ function NewStoreForm({ onDone }: { onDone: () => void }) {
           </p>
         )}
         <div className="flex gap-2">
-          <Button onClick={() => create.mutate()} loading={create.isPending} disabled={!valid}>
+          <Button onClick={submit} loading={create.isPending}>
             Cadastrar loja
           </Button>
           <Button variant="ghost" onClick={onDone}>
