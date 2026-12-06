@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { cn } from "cn";
 import { formatBRL, isVariantAvailable } from "@/lib/catalog";
-import { buildCartMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildCartMessage, buildWhatsAppUrl, productPageUrl } from "@/lib/whatsapp";
 import { cartTotal, useCartStore, type CartLine } from "@/lib/store/cart-store";
 import { TintedImage } from "@/components/store/tinted-image";
 import type { Product } from "@/lib/api/types";
@@ -35,6 +35,7 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
   const lines = useCartStore((s) => s.lines);
   const customerName = useCartStore((s) => s.customerName);
   const note = useCartStore((s) => s.note);
+  const storeSlug = useCartStore((s) => s.storeSlug);
   const { incrementLine, decrementLine, removeLine, setCustomerName, setNote, clear } =
     useCartStore.getState();
   const [sent, setSent] = useState(false);
@@ -90,7 +91,7 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
         color: l.color || null,
         size: l.size || null,
         quantity: l.qty,
-        imageUrl: l.imageUrl,
+        productUrl: storeSlug ? productPageUrl(storeSlug, l.productId) : null,
         simulatedColor: !!l.tintHex,
       })),
     });

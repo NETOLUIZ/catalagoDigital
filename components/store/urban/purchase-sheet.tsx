@@ -14,7 +14,8 @@ import {
   isProductAvailable,
   isVariantAvailable,
 } from "@/lib/catalog";
-import { buildOrderMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
+import { buildOrderMessage, buildWhatsAppUrl, productPageUrl } from "@/lib/whatsapp";
+import { useCartStore } from "@/lib/store/cart-store";
 import { TintedImage } from "@/components/store/tinted-image";
 import type { Product } from "@/lib/api/types";
 
@@ -91,6 +92,7 @@ function SheetBody({
   const [error, setError] = useState<string | null>(null);
 
   const activeColor = product.colors.find((c) => c.name === color) ?? null;
+  const storeSlug = useCartStore((s) => s.storeSlug);
   const image = resolveImageUrl(activeColor?.imageUrl ?? product.imageUrl ?? product.images?.[0]);
   // Cor sem foto própria + recorte cadastrado = cor simulada sobre a foto principal.
   const maskUrl = product.imageUrl ? resolveImageUrl(product.maskUrl) : null;
@@ -175,7 +177,7 @@ function SheetBody({
       color,
       size,
       quantity: qty,
-      imageUrl: image,
+      productUrl: storeSlug ? productPageUrl(storeSlug, product.id) : null,
       simulatedColor: !!tint,
     });
     window.open(buildWhatsAppUrl(whatsapp, message), "_blank", "noopener,noreferrer");

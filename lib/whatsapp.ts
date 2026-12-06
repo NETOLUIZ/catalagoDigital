@@ -6,15 +6,23 @@ export interface WhatsAppOrder {
   color: string | null;
   size: string | null;
   quantity: number;
-  /** URL pública (absoluta) da foto. O wa.me não anexa arquivos, só texto. */
-  imageUrl: string | null;
+  /**
+   * Link do produto na vitrine. O WhatsApp não mostra prévia de link direto de imagem,
+   * mas monta um cartão com foto, nome e preço a partir das tags OG da página do produto.
+   */
+  productUrl: string | null;
   /** Cor simulada na vitrine: a foto do link está na cor original da peça. */
   simulatedColor?: boolean;
 }
 
+/** Página da loja já aberta no produto (?p=id); a vitrine abre o produto e a prévia usa a foto dele. */
+export function productPageUrl(slug: string, productId: string): string {
+  return `${window.location.origin}/${slug}?p=${encodeURIComponent(productId)}`;
+}
+
 const photoLine = (item: WhatsAppOrder) =>
-  item.imageUrl
-    ? `LINK DA FOTO: ${item.imageUrl}${item.simulatedColor ? " (foto na cor original; cor escolhida acima)" : ""}`
+  item.productUrl
+    ? `VER PRODUTO: ${item.productUrl}${item.simulatedColor ? " (foto na cor original; cor escolhida acima)" : ""}`
     : null;
 
 export function buildOrderMessage(order: WhatsAppOrder): string {

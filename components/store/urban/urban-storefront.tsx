@@ -39,12 +39,21 @@ function useHydrated() {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
 }
 
-export function UrbanStorefront({ store }: { store: StorePublic }) {
+export function UrbanStorefront({
+  store,
+  initialProductId,
+}: {
+  store: StorePublic;
+  /** Link de produto enviado no WhatsApp (?p=id): a loja abre já com o produto aberto. */
+  initialProductId?: string;
+}) {
   const [category, setCategory] = useState(ALL_CATEGORIES);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [selected, setSelected] = useState<Product | null>(null);
+  const [selected, setSelected] = useState<Product | null>(
+    () => store.products.find((p) => p.active && p.id === initialProductId) ?? null
+  );
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -82,7 +91,11 @@ export function UrbanStorefront({ store }: { store: StorePublic }) {
   const trailingEditorials = isBrowsingAll ? editorials.slice(blocks.length) : [];
 
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  const closeSheet = useCallback(() => setSelected(null), []);
+  const closeSheet = useCallback(() => {
+    setSelected(null);
+    // Fechou o produto do link: tira o ?p= para não reabrir ao recarregar.
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const closeCart = useCallback(() => setCartOpen(false), []);
 
   const addToCart = useCallback(
@@ -100,10 +113,10 @@ export function UrbanStorefront({ store }: { store: StorePublic }) {
         },
         item.quantity
       );
-      setSelected(null);
+      closeSheet();
       setToast(`${item.quantity}× ${item.product.name}`);
     },
-    [addLine]
+    [addLine, closeSheet]
   );
 
   function selectCategory(value: string) {
@@ -259,7 +272,7 @@ export function UrbanStorefront({ store }: { store: StorePublic }) {
       />
 
       <PurchaseSheet
-        product={selected}
+        product={hydrated ? selected : null}
         whatsapp={phone}
         onClose={closeSheet}
         onAddToCart={addToCart}
