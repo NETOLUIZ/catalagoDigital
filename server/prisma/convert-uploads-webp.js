@@ -25,8 +25,8 @@ async function convert(url) {
   try {
     const input = await fs.readFile(path.join(UPLOAD_DIR, path.basename(url)));
     const output = await toWebp(input);
-    // Já é WebP pequeno: manter o original evita perder qualidade à toa.
-    if (url.endsWith(".webp") && output.length >= input.length) {
+    // Já é WebP sem ganho real (ex.: convertido antes): recomprimir só perderia qualidade.
+    if (url.endsWith(".webp") && output.length > input.length * 0.7) {
       converted.set(url, url);
       return url;
     }
