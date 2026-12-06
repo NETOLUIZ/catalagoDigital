@@ -16,6 +16,13 @@ export interface UnavailableVariant {
   size: string;
 }
 
+/** Quantidade de uma combinação; cor ou tamanho "" quando o produto não tem essa opção. */
+export interface StockEntry {
+  color: string;
+  size: string;
+  qty: number;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -43,6 +50,10 @@ export interface Product {
   /** false = produto esgotado (nenhuma combinação disponível). Padrão: true. */
   available?: boolean;
   unavailableVariants?: UnavailableVariant[];
+  /** Painel: quantidade por combinação ligada. */
+  trackStock?: boolean;
+  /** Painel: quantidades (a vitrine não recebe). */
+  stock?: StockEntry[];
 }
 
 export type BannerPlacement = "HERO" | "EDITORIAL";

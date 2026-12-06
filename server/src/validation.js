@@ -43,6 +43,17 @@ export const productSchema = z
       .array(z.object({ color: z.string().max(40), size: z.string().max(20) }))
       .max(900)
       .default([]),
+    trackStock: z.boolean().default(false),
+    stock: z
+      .array(
+        z.object({
+          color: z.string().max(40),
+          size: z.string().max(20),
+          qty: z.coerce.number().int("Estoque em número inteiro").min(0, "Estoque não pode ser negativo").max(99_999),
+        })
+      )
+      .max(900)
+      .default([]),
     featured: z.boolean().default(false),
     isNew: z.boolean().default(false),
     available: z.boolean().default(true),

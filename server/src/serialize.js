@@ -2,6 +2,7 @@
 
 const num = (value) => (value == null ? null : Number(value));
 
+/** Painel: tudo, inclusive as quantidades. */
 export function toProduct(p) {
   return {
     id: p.id,
@@ -21,7 +22,17 @@ export function toProduct(p) {
     isNew: p.isNew,
     available: p.available,
     active: p.active,
+    trackStock: p.trackStock,
+    stock: p.stock,
   };
+}
+
+/** Vitrine: quantidade é só do painel; o cliente vê apenas disponível ou esgotado. */
+export function toPublicProduct(p) {
+  const { stock, trackStock, ...product } = toProduct(p);
+  if (!trackStock) return product;
+  const total = stock.reduce((sum, s) => sum + s.qty, 0);
+  return { ...product, available: product.available && total > 0 };
 }
 
 export function toBanner(b) {

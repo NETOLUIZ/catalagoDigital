@@ -26,12 +26,30 @@ adminRouter.put("/store", async (req, res) => {
 
 // ---------- Produtos ----------
 
-/** Remove combinações que apontam para cor/tamanho que não existe mais. */
+/**
+ * Remove combinações que apontam para cor/tamanho que não existe mais.
+ * Com quantidade ligada, as combinações zeradas viram "sem estoque" (a vitrine já entende).
+ */
 function cleanVariants(data) {
   const colors = new Set(data.colors.map((c) => c.name));
   const sizes = new Set(data.sizes);
+  const colorKeys = colors.size ? colors : new Set([""]);
+  const sizeKeys = sizes.size ? sizes : new Set([""]);
+  const stock = data.stock.filter((s) => colorKeys.has(s.color) && sizeKeys.has(s.size));
+
+  if (data.trackStock) {
+    const qty = (color, size) => stock.find((s) => s.color === color && s.size === size)?.qty ?? 0;
+    const unavailableVariants = [];
+    // Sem cor e sem tamanho, a combinação única zerada já deixa o produto esgotado (ver serialize).
+    if (colors.size || sizes.size) {
+      for (const color of colorKeys) for (const size of sizeKeys) if (qty(color, size) <= 0) unavailableVariants.push({ color, size });
+    }
+    return { ...data, stock, unavailableVariants };
+  }
+
   return {
     ...data,
+    stock,
     unavailableVariants: data.unavailableVariants.filter(
       (v) => colors.has(v.color) && sizes.has(v.size)
     ),

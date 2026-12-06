@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { toBanner, toProduct, toStore } from "../serialize.js";
+import { toBanner, toPublicProduct, toStore } from "../serialize.js";
 
 export const publicRouter = Router();
 
@@ -17,7 +17,7 @@ publicRouter.get("/:slug", async (req, res) => {
 
   res.json({
     ...toStore(store),
-    products: store.products.map(toProduct),
+    products: store.products.map(toPublicProduct),
     banners: store.banners.map(toBanner),
   });
 });

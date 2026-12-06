@@ -98,6 +98,10 @@ model Product {
   colors      Json        @default("[]")
   /// [{ color, size }] combinações sem estoque
   unavailableVariants Json @default("[]")
+  /// Liga a quantidade por combinação; desligado, vale só o liga/desliga acima.
+  trackStock  Boolean     @default(false)
+  /// [{ color, size, qty }]; cor ou tamanho "" quando o produto não tem essa opção
+  stock       Json        @default("[]")
   featured    Boolean     @default(false)
   isNew       Boolean     @default(false)
   available   Boolean     @default(true)

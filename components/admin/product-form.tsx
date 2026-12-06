@@ -9,7 +9,7 @@ import { createProduct, deleteProduct, generateAiMask, updateProduct } from "@/l
 import { resolveImageUrl } from "@/lib/api/env";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { TintedImage } from "@/components/store/tinted-image";
-import type { Product, ProductColor, ProductInput, ProductKind, UnavailableVariant } from "@/lib/api/types";
+import type { Product, ProductColor, ProductInput, ProductKind, StockEntry, UnavailableVariant } from "@/lib/api/types";
 import { Button, Field, ImageUpload, Section, Toggle, errorMessage, inputClass } from "./ui";
 
 const SIZE_PRESETS: Record<string, string[]> = {
@@ -64,6 +64,8 @@ interface FormState {
   sizes: string[];
   colors: ProductColor[];
   unavailableVariants: UnavailableVariant[];
+  trackStock: boolean;
+  stock: StockEntry[];
   featured: boolean;
   isNew: boolean;
   available: boolean;
@@ -84,6 +86,8 @@ function initialState(product?: Product): FormState {
     sizes: product?.sizes ?? [],
     colors: product?.colors ?? [],
     unavailableVariants: product?.unavailableVariants ?? [],
+    trackStock: product?.trackStock ?? false,
+    stock: product?.stock ?? [],
     featured: product?.featured ?? false,
     isNew: product?.isNew ?? true,
     available: product?.available ?? true,
@@ -124,6 +128,8 @@ function validate(form: FormState): { errors: Errors; input?: ProductInput } {
       sizes: form.sizes,
       colors: form.colors.map((c) => ({ ...c, name: c.name.trim() })),
       unavailableVariants: form.unavailableVariants,
+      trackStock: form.trackStock,
+      stock: form.stock,
       featured: form.featured,
       isNew: form.isNew,
       available: form.available,
@@ -193,12 +199,10 @@ export function ProductForm({ product, categories }: { product?: Product; catego
   function updateColor(index: number, patch: Partial<ProductColor>) {
     const old = form.colors[index];
     const colors = form.colors.map((c, i) => (i === index ? { ...c, ...patch } : c));
-    // Renomear a cor mantém as combinações sem estoque ligadas a ela.
-    const unavailableVariants =
-      patch.name !== undefined
-        ? form.unavailableVariants.map((v) => (v.color === old.name ? { ...v, color: patch.name! } : v))
-        : form.unavailableVariants;
-    setForm((f) => ({ ...f, colors, unavailableVariants }));
+    // Renomear a cor mantém as combinações sem estoque e as quantidades ligadas a ela.
+    const rename = <T extends { color: string }>(list: T[]) =>
+      patch.name !== undefined ? list.map((v) => (v.color === old.name ? { ...v, color: patch.name! } : v)) : list;
+    setForm((f) => ({ ...f, colors, unavailableVariants: rename(f.unavailableVariants), stock: rename(f.stock) }));
   }
   function removeColor(index: number) {
     const name = form.colors[index].name;
@@ -219,6 +223,19 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         ? form.unavailableVariants.filter((v) => !(v.color === color && v.size === size))
         : [...form.unavailableVariants, { color, size }]
     );
+  }
+
+  // ---- Quantidade por combinação ----
+  // Sem cores (ou sem tamanhos), a linha (ou coluna) única usa "" como chave.
+  const stockColors = form.colors.filter((c) => c.name.trim()).map((c) => c.name);
+  const stockRows = stockColors.length ? stockColors : [""];
+  const stockCols = form.sizes.length ? form.sizes : [""];
+  const qtyOf = (color: string, size: string) =>
+    form.stock.find((s) => s.color === color && s.size === size)?.qty ?? 0;
+  const stockTotal = stockRows.reduce((sum, c) => sum + stockCols.reduce((t, s) => t + qtyOf(c, s), 0), 0);
+  function setQty(color: string, size: string, value: string) {
+    const qty = Math.min(99_999, Math.max(0, Math.floor(Number(value) || 0)));
+    set("stock", [...form.stock.filter((s) => !(s.color === color && s.size === size)), { color, size, qty }]);
   }
 
   const mainImage = resolveImageUrl(form.imageUrl);
@@ -576,7 +593,82 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           label="Disponível para venda"
           hint="Desligado, a peça aparece como ESGOTADO na vitrine."
         />
-        {form.available && form.colors.length > 0 && form.sizes.length > 0 && (
+        {form.available && (
+          <Toggle
+            checked={form.trackStock}
+            onChange={(v) => set("trackStock", v)}
+            label="Controlar quantidade"
+            hint="Informe quantas peças tem de cada cor e tamanho. Zerou, aquela opção fica esgotada. Depois de fechar a venda no WhatsApp, diminua aqui."
+          />
+        )}
+        {form.available && form.trackStock && (
+          <div>
+            <div className="overflow-x-auto">
+              <table className="border-collapse text-sm">
+                {stockCols[0] !== "" && (
+                  <thead>
+                    <tr>
+                      <th className="p-2 text-left font-urban-mono text-[11px] uppercase text-store-muted">
+                        {stockRows[0] !== "" ? "Cor \\ Tam." : "Tamanho"}
+                      </th>
+                      {stockCols.map((s) => (
+                        <th key={s} className="p-2 font-urban-mono text-xs">
+                          {s}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
+                <tbody>
+                  {stockRows.map((c) => (
+                    <tr key={c} className="border-t border-line">
+                      <th scope="row" className="whitespace-nowrap p-2 text-left font-semibold">
+                        {c ? (
+                          <>
+                            <span
+                              className="mr-2 inline-block h-3 w-3 rounded-full align-middle ring-1 ring-black/15"
+                              style={{ backgroundColor: form.colors.find((x) => x.name === c)?.hex }}
+                            />
+                            {c}
+                          </>
+                        ) : (
+                          "Quantidade"
+                        )}
+                      </th>
+                      {stockCols.map((s) => {
+                        const qty = qtyOf(c, s);
+                        return (
+                          <td key={s} className="p-1 text-center">
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              max={99999}
+                              step={1}
+                              value={qty || ""}
+                              placeholder="0"
+                              onChange={(e) => setQty(c, s, e.target.value)}
+                              aria-label={`Quantidade ${[c, s].filter(Boolean).join(" ") || "em estoque"}`}
+                              className={cn(
+                                "h-11 w-16 rounded-[2px] border bg-transparent text-center font-urban-mono text-base",
+                                qty > 0 ? "border-espresso" : "border-line text-store-muted"
+                              )}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-sm">
+              Total: <strong>{stockTotal}</strong> {stockTotal === 1 ? "peça" : "peças"}
+              {stockTotal === 0 && <span className="text-store-muted"> · aparece como ESGOTADO na vitrine</span>}
+            </p>
+          </div>
+        )}
+        {form.available && !form.trackStock && form.colors.length > 0 && form.sizes.length > 0 && (
           <div>
             <p className="mb-2 text-sm text-store-muted">Desmarque as combinações que acabaram:</p>
             <div className="overflow-x-auto">

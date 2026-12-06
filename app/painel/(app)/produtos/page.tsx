@@ -13,6 +13,9 @@ import { PageHeader, Toggle, errorMessage, inputClass } from "@/components/admin
 import { StoreLink } from "@/components/admin/store-link";
 import type { Product } from "@/lib/api/types";
 
+/** Painel: soma das quantidades (só quando o produto controla estoque). */
+const stockTotal = (p: Product) => (p.stock ?? []).reduce((sum, s) => sum + s.qty, 0);
+
 export default function ProdutosPage() {
   const token = useAuthStore((s) => s.token)!;
   const queryClient = useQueryClient();
@@ -104,7 +107,11 @@ export default function ProdutosPage() {
                   <span className={hasPromo(p) ? "font-bold text-terracota" : "text-charcoal"}>
                     {formatBRL(effectivePrice(p))}
                   </span>
-                  {!isProductAvailable(p) && <span className="uppercase text-terracota">Esgotado</span>}
+                  {!isProductAvailable(p) || (p.trackStock && stockTotal(p) === 0) ? (
+                    <span className="uppercase text-terracota">Esgotado</span>
+                  ) : (
+                    p.trackStock && <span>{stockTotal(p)} em estoque</span>
+                  )}
                   {p.maskUrl && <span className="uppercase">Cor simulada</span>}
                 </p>
               </div>
