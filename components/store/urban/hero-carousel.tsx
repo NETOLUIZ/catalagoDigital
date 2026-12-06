@@ -69,7 +69,7 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="relative h-[340px] overflow-hidden bg-espresso text-cream md:h-[420px] lg:h-[480px]"
+      className="relative h-[480px] overflow-hidden bg-espresso text-cream md:h-[460px] lg:h-[540px]"
     >
       <AnimatePresence initial={false} custom={direction} mode="popLayout">
         <motion.div
@@ -91,20 +91,39 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
           role="group"
           aria-roledescription="slide"
           aria-label={`${index + 1} de ${count}: ${banner.title}`}
-          className="absolute inset-0 grid touch-pan-y grid-rows-[100%] md:grid-cols-[5fr_7fr]"
+          className="absolute inset-0 touch-pan-y"
         >
-          {/* Painel de texto: no mobile sobrepõe a foto; no desktop é a coluna esquerda */}
-          <div className="relative z-10 flex flex-col justify-end self-end bg-espresso p-5 pr-8 max-md:mr-10 max-md:pb-14 md:h-full md:self-stretch md:p-8 lg:p-12">
+          {/* Foto ocupa o banner inteiro */}
+          <div className="absolute inset-0 overflow-hidden bg-sand">
+            {image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={image}
+                alt=""
+                draggable={false}
+                fetchPriority={index === 0 ? "high" : "auto"}
+                className="absolute inset-0 h-full w-full select-none object-cover"
+              />
+            )}
+          </div>
+
+          {/* Degradê só atrás do texto: embaixo no celular, à esquerda no desktop */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-linear-to-t from-espresso/90 via-espresso/35 via-45% to-transparent to-70% md:bg-linear-to-r md:from-espresso/85 md:via-espresso/40 md:via-35% md:to-transparent md:to-60%"
+          />
+
+          <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col p-5 pb-16 md:inset-y-0 md:right-auto md:w-[min(560px,55%)] md:justify-end md:p-8 md:pb-16 lg:p-12 lg:pb-20">
             {banner.eyebrow && (
-              <p className="font-urban-mono text-[length:var(--text-tag)] uppercase tracking-[0.2em] text-cream/75">
+              <p className="font-urban-mono text-[length:var(--text-tag)] uppercase tracking-[0.2em] text-cream/85">
                 {banner.eyebrow}
               </p>
             )}
-            <h2 className="mt-2 break-words font-urban-display text-[length:var(--text-hero)] uppercase leading-[0.92] [text-wrap:balance] max-md:text-[clamp(1.75rem,7vw,2.25rem)]">
+            <h2 className="mt-2 break-words font-urban-display text-[length:var(--text-hero)] uppercase leading-[0.92] [text-shadow:0_1px_12px_rgb(0_0_0/0.25)] [text-wrap:balance] max-md:text-[clamp(1.75rem,8vw,2.5rem)]">
               {banner.title}
             </h2>
             {banner.description && (
-              <p className="mt-3 line-clamp-2 max-w-sm text-[length:var(--text-body)] text-cream/85 md:line-clamp-3">
+              <p className="mt-3 line-clamp-2 max-w-sm text-[length:var(--text-body)] text-cream/90 md:line-clamp-3">
                 {banner.description}
               </p>
             )}
@@ -119,19 +138,6 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
                 aria-hidden="true"
               />
             </a>
-          </div>
-
-          <div className="absolute inset-0 overflow-hidden bg-sand md:relative md:inset-auto">
-            {image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={image}
-                alt=""
-                draggable={false}
-                fetchPriority={index === 0 ? "high" : "auto"}
-                className="absolute inset-0 h-full w-full select-none object-cover"
-              />
-            )}
           </div>
         </motion.div>
       </AnimatePresence>
