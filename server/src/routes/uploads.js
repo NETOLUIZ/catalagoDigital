@@ -5,26 +5,36 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { requireOwner } from "../auth.js";
+import { toWebp } from "../images.js";
 
 export const UPLOAD_DIR = path.resolve(import.meta.dirname, "../../uploads");
 
-const TYPES = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
+const TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+// Fica em memória só até converter: o que vai para o disco é sempre o WebP.
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    // Nome aleatório: nunca usa o nome enviado pelo usuário.
-    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + TYPES[file.mimetype]),
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024, files: 1 },
-  fileFilter: (_req, file, cb) => cb(null, file.mimetype in TYPES),
+  fileFilter: (_req, file, cb) => cb(null, TYPES.has(file.mimetype)),
 });
+
+/** Converte para WebP e salva com nome aleatório (nunca o nome enviado). Devolve o caminho público. */
+async function saveAsWebp(input) {
+  const name = `${crypto.randomUUID()}.webp`;
+  await fs.writeFile(path.join(UPLOAD_DIR, name), await toWebp(input));
+  return `/uploads/${name}`;
+}
 
 export const uploadsRouter = Router();
 
-uploadsRouter.post("/", requireOwner, upload.single("file"), (req, res) => {
+uploadsRouter.post("/", requireOwner, upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Envie uma imagem JPG, PNG ou WEBP de até 8 MB" });
-  res.status(201).json({ url: `/uploads/${req.file.filename}` });
+  try {
+    res.status(201).json({ url: await saveAsWebp(req.file.buffer) });
+  } catch (err) {
+    console.error("upload:", err?.message);
+    res.status(400).json({ error: "Não foi possível ler essa imagem. Envie outra foto JPG, PNG ou WEBP." });
+  }
 });
 
 // ---------- Recorte com IA (Photoroom) ----------
@@ -91,7 +101,10 @@ uploadsRouter.post("/ai-mask", requireOwner, aiLimiter, async (req, res) => {
     return res.status(502).json({ error: msg });
   }
 
-  const out = `${crypto.randomUUID()}.png`;
-  await fs.writeFile(path.join(UPLOAD_DIR, out), Buffer.from(await response.arrayBuffer()));
-  res.status(201).json({ url: `/uploads/${out}` });
+  try {
+    res.status(201).json({ url: await saveAsWebp(Buffer.from(await response.arrayBuffer())) });
+  } catch (err) {
+    console.error("photoroom:", err?.message);
+    res.status(502).json({ error: "A IA devolveu um recorte inválido. Tente de novo." });
+  }
 });
