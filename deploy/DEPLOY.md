@@ -48,7 +48,7 @@ SUPER_ADMIN_EMAIL="<seu e-mail>"
 SUPER_ADMIN_PASSWORD="<senha 12+>"
 ```
 
-`.env.production.local` (raiz) — lido no **build** do Next:
+`.env.production.local` (raiz) — lido no **build** do Next (mude e rode `npm run build` de novo):
 
 ```
 NEXT_PUBLIC_API_URL=https://api.catalogo.korentech.com.br
@@ -82,12 +82,21 @@ curl -s http://127.0.0.1:3061/api/health   # {"ok":true}
 
 ## 7. Nginx + HTTPS
 
+Nesta VPS existe um bloco curinga `*.korentech.com.br` de outro projeto: **não use `certbot --nginx`**
+(modo install) — ele grava o certificado do catálogo naquele bloco e derruba o HTTPS dos outros subdomínios.
+Emita só o certificado (`certonly`) e use o arquivo do repositório, que já tem os blocos 443.
+
 ```bash
-sudo cp deploy/nginx-catalogo.conf /etc/nginx/sites-available/catalogo
-sudo ln -s /etc/nginx/sites-available/catalogo /etc/nginx/sites-enabled/
+# 1) certificado (o Nginx ainda sem o catalogo.conf, ou com ele só em HTTP)
+sudo certbot certonly --nginx -d catalogo.korentech.com.br -d api.catalogo.korentech.com.br
+# 2) site
+sudo cp deploy/nginx-catalogo.conf /etc/nginx/sites-available/catalogo.conf
+sudo ln -s /etc/nginx/sites-available/catalogo.conf /etc/nginx/sites-enabled/catalogo.conf
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d catalogo.korentech.com.br -d api.catalogo.korentech.com.br
 ```
+
+Renovação automática: em `/etc/letsencrypt/renewal/catalogo.korentech.com.br.conf` deixe
+`installer = None` e `renew_hook = systemctl reload nginx`.
 
 ## 8. Conferir
 
