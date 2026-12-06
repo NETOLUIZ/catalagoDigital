@@ -155,6 +155,7 @@ export function ImageUpload({
   aspect = "aspect-[3/4]",
   checkered = false,
   accept = "image/jpeg,image/png,image/webp",
+  validate,
 }: {
   value: string | null;
   onChange: (url: string | null) => void;
@@ -162,6 +163,8 @@ export function ImageUpload({
   aspect?: string;
   checkered?: boolean;
   accept?: string;
+  /** Checa o arquivo antes de enviar; devolve a mensagem de erro ou null. */
+  validate?: (file: File) => Promise<string | null>;
 }) {
   const token = useAuthStore((s) => s.token);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -178,6 +181,11 @@ export function ImageUpload({
     setBusy(true);
     setError(null);
     try {
+      const problem = validate ? await validate(file) : null;
+      if (problem) {
+        setError(problem);
+        return;
+      }
       const { url } = await uploadFile(token, file);
       onChange(url);
     } catch (e) {

@@ -474,7 +474,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             value={form.maskUrl}
             onChange={(url) => set("maskUrl", url)}
             checkered
-            accept="image/png"
+            accept="image/png,image/webp"
+            validate={checkCutout}
           />
           <div className="flex flex-col gap-3 text-sm">
             <p className="flex items-start gap-2 rounded-[2px] bg-sand p-3">
@@ -647,4 +648,34 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       </div>
     </form>
   );
+}
+
+/**
+ * O recorte só funciona se o fundo for transparente: onde ele é opaco, a cor é aplicada.
+ * Uma foto comum (JPG, ou a própria foto do produto) pintaria a imagem inteira.
+ */
+async function checkCutout(file: File): Promise<string | null> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 200 / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    const data = ctx.getImageData(0, 0, w, h).data;
+    let transparent = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] < 128) transparent++;
+    const ratio = transparent / (w * h);
+    if (ratio < 0.05)
+      return "Essa imagem não tem fundo transparente — a cor pintaria a foto inteira. Envie o recorte (PNG sem fundo), não a foto do produto.";
+    if (ratio > 0.97) return "O recorte está quase todo transparente: a peça não aparece nele.";
+    return null;
+  } catch {
+    return "Não foi possível ler a imagem. Envie um PNG.";
+  }
 }
