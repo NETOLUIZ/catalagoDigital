@@ -81,6 +81,8 @@ const brandCormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
+  // Base das URLs absolutas (prévia de link no WhatsApp/redes). Defina NEXT_PUBLIC_SITE_URL em produção.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: "Catálogo Virtual",
   description: "Catálogo virtual multi-loja — Korentech",
 };

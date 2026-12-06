@@ -10,6 +10,7 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "node --env-file-if-exists=.env prisma/seed.js",
+    "db:admin": "node --env-file-if-exists=.env prisma/create-admin.js",
     "db:generate": "prisma generate"
   },
   "dependencies": {

@@ -8,6 +8,9 @@ import { UPLOAD_DIR, uploadsRouter } from "./routes/uploads.js";
 import { superRouter } from "./routes/super.js";
 
 const app = express();
+// Atrás do Nginx: usa o IP real do cliente (X-Forwarded-For) no limite de tentativas de login.
+// Só ligue com TRUST_PROXY=1 quando a porta da API NÃO estiver exposta direto na internet.
+if (process.env.TRUST_PROXY === "1") app.set("trust proxy", 1);
 const origins = (process.env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
 
 // Imagens são lidas por outra origem (front) — inclusive como mask-image, que exige CORS.
@@ -42,4 +45,6 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT ?? 3010);
-app.listen(port, () => console.log(`catalogo-server em http://localhost:${port}`));
+// Em produção use HOST=127.0.0.1: a API só é acessada pelo Nginx.
+const host = process.env.HOST || undefined;
+app.listen(port, host, () => console.log(`catalogo-server em http://${host ?? "localhost"}:${port}`));
