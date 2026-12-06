@@ -58,6 +58,24 @@
   --color-store-danger: var(--store-danger);
   --font-store-display: var(--store-font-display);
   --font-store-body: var(--store-font-body);
+
+  /* Tema URBAN — paleta 60/30/10 e tipografia, definidos em [data-theme="urban"] */
+  --color-cream: var(--urban-cream);
+  --color-espresso: var(--urban-espresso);
+  --color-terracota: var(--urban-terracota);
+  --color-sand: var(--urban-sand);
+  --color-charcoal: var(--urban-charcoal);
+  --color-warm: var(--urban-warm);
+  --color-line: var(--urban-line);
+  --font-urban-display: var(--font-urban-display);
+  --font-urban-body: var(--font-urban-body);
+  --font-urban-mono: var(--font-urban-mono);
+}
+
+/* Breakpoints do catálogo: 480 (mobile grande) e 1440 (desktop amplo) somam-se aos padrões */
+@theme {
+  --breakpoint-xs: 30rem;
+  --breakpoint-wide: 90rem;
 }
 
 :root {
@@ -158,6 +176,39 @@
   --store-danger: #f87171;
   --store-font-display: var(--font-street-display);
   --store-font-body: var(--font-street-body);
+}
+
+/*
+ * Tema URBAN — Urban Fashion Experience. Todas as cores da identidade ficam aqui:
+ * 60% creme (fundo), 30% espresso (estrutura), 10% terracota (destaque).
+ */
+[data-theme="urban"] {
+  --urban-cream: #f5f2e8;
+  --urban-espresso: #39271e;
+  --urban-terracota: #b74428;
+  --urban-sand: #eae5d8;
+  --urban-charcoal: #171714;
+  --urban-warm: #82796d;
+  --urban-line: #dad3c5;
+
+  --store-bg: var(--urban-cream);
+  --store-surface: var(--urban-sand);
+  --store-fg: var(--urban-charcoal);
+  --store-muted-fg: #5e564c;
+  --store-accent: var(--urban-espresso);
+  --store-accent-fg: var(--urban-cream);
+  --store-border: var(--urban-line);
+  --store-danger: var(--urban-terracota);
+  --store-font-display: var(--font-urban-display);
+  --store-font-body: var(--font-urban-body);
+
+  /* Escala tipográfica fluida: mobile → desktop */
+  --text-hero: clamp(2.25rem, 1.35rem + 3.8vw, 4rem); /* 36 → 64 */
+  --text-section: clamp(1.375rem, 1rem + 1.6vw, 2rem); /* 22 → 32 */
+  --text-product: clamp(0.875rem, 0.8rem + 0.25vw, 1rem); /* 14 → 16 */
+  --text-price: clamp(1.125rem, 0.95rem + 0.6vw, 1.375rem); /* 18 → 22 */
+  --text-body: clamp(0.875rem, 0.8rem + 0.25vw, 1rem); /* 14 → 16 */
+  --text-tag: 0.6875rem; /* 11 */
 }
 
 @layer base {

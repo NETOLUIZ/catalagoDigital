@@ -6,6 +6,13 @@ import {
   Work_Sans,
   Playfair_Display,
   Source_Serif_4,
+  Archivo_Black,
+  Manrope,
+  Space_Mono,
+  Bebas_Neue,
+  Montserrat,
+  Syne,
+  Cormorant_Garamond,
 } from "next/font/google";
 import { QueryProvider } from "@/components/providers/query-provider";
 import "./globals.css";
@@ -43,6 +50,36 @@ const refinedBody = Source_Serif_4({
   subsets: ["latin"],
 });
 
+// Tema URBAN (editorial japonês): títulos, texto e preços/etiquetas
+const urbanDisplay = Archivo_Black({
+  variable: "--font-urban-display",
+  weight: "400",
+  subsets: ["latin"],
+});
+
+const urbanBody = Manrope({
+  variable: "--font-urban-body",
+  subsets: ["latin"],
+});
+
+const urbanMono = Space_Mono({
+  variable: "--font-urban-mono",
+  weight: ["400", "700"],
+  subsets: ["latin"],
+});
+
+// Fontes de título escolhidas pelo super admin por loja (lib/brand.ts).
+// preload: false → o navegador só baixa a fonte se a vitrine usar.
+const brandBebas = Bebas_Neue({ variable: "--font-brand-bebas", weight: "400", subsets: ["latin"], preload: false });
+const brandMontserrat = Montserrat({ variable: "--font-brand-montserrat", weight: "800", subsets: ["latin"], preload: false });
+const brandSyne = Syne({ variable: "--font-brand-syne", weight: "700", subsets: ["latin"], preload: false });
+const brandCormorant = Cormorant_Garamond({
+  variable: "--font-brand-cormorant",
+  weight: ["500", "700"],
+  subsets: ["latin"],
+  preload: false,
+});
+
 export const metadata: Metadata = {
   title: "Catálogo Virtual",
   description: "Catálogo virtual multi-loja — Korentech",
@@ -59,6 +96,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         streetBody.variable,
         refinedDisplay.variable,
         refinedBody.variable,
+        urbanDisplay.variable,
+        urbanBody.variable,
+        urbanMono.variable,
+        brandBebas.variable,
+        brandMontserrat.variable,
+        brandSyne.variable,
+        brandCormorant.variable,
         "h-full antialiased",
       ].join(" ")}
     >

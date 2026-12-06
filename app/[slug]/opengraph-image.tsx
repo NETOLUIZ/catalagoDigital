@@ -12,10 +12,12 @@ export default async function Image({
 }) {
   const { slug } = await params;
   const store = await getPublicStore(slug);
-  const isStreet = store?.theme === "STREET";
-  const bg = isStreet ? "#0b0b0c" : "#f6f1e7";
-  const fg = isStreet ? "#f5f5f4" : "#2a2117";
-  const accent = isStreet ? "#a3e635" : "#7a5c1a";
+  const palette = {
+    STREET: { bg: "#0b0b0c", fg: "#f5f5f4", accent: "#a3e635" },
+    REFINED: { bg: "#f6f1e7", fg: "#2a2117", accent: "#7a5c1a" },
+    URBAN: { bg: "#f5f2e8", fg: "#39271e", accent: "#b74428" },
+  } as const;
+  const { bg, fg, accent } = palette[store?.theme ?? "REFINED"];
 
   return new ImageResponse(
     (

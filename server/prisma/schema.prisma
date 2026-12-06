@@ -1,0 +1,153 @@
+// Catálogo multi-loja (SaaS): cada Store é um cliente; tudo pendura em storeId.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  SUPER
+}
+
+enum StoreTheme {
+  STREET
+  REFINED
+  URBAN
+}
+
+enum ProductKind {
+  SHIRT
+  PANTS
+  CAP
+  GENERIC
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  CANCELED
+}
+
+enum BannerPlacement {
+  HERO
+  EDITORIAL
+}
+
+model Store {
+  id           String     @id @default(cuid())
+  slug         String     @unique
+  name         String
+  tagline      String     @default("")
+  theme        StoreTheme @default(URBAN)
+  whatsapp     String?
+  instagram    String?
+  address      String?
+  businessInfo String?
+  logoUrl      String?
+  /// Identidade visual (definida pelo super admin). null = padrão do tema.
+  /// 60% fundo · 30% estrutura (cabeçalho, títulos, botões) · 10% destaque.
+  color60      String?
+  color30      String?
+  color10      String?
+  /// Chave da fonte de títulos (ver lib/brand.ts no front).
+  fontKey      String?
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  users    User[]
+  products Product[]
+  banners  Banner[]
+  invoices Invoice[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(OWNER)
+  storeId      String?
+  store        Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([storeId])
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  storeId     String
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name        String
+  description String      @default("")
+  category    String
+  kind        ProductKind @default(GENERIC)
+  price       Decimal     @db.Decimal(10, 2)
+  promoPrice  Decimal?    @db.Decimal(10, 2)
+  imageUrl    String?
+  images      String[]    @default([])
+  /// PNG com fundo transparente (recorte da peça). Com ele, cores sem foto
+  /// própria são simuladas tingindo a foto principal — ver ProductColor.
+  maskUrl     String?
+  sizes       String[]    @default([])
+  /// [{ name, hex, imageUrl | null }]
+  colors      Json        @default("[]")
+  /// [{ color, size }] combinações sem estoque
+  unavailableVariants Json @default("[]")
+  featured    Boolean     @default(false)
+  isNew       Boolean     @default(false)
+  available   Boolean     @default(true)
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([storeId, active])
+}
+
+model Banner {
+  id          String          @id @default(cuid())
+  storeId     String
+  store       Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  placement   BannerPlacement @default(HERO)
+  title       String
+  description String?
+  eyebrow     String?
+  imageUrl    String
+  ctaLabel    String?
+  link        String?
+  order       Int             @default(0)
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([storeId, placement, active])
+}
+
+/// Cobrança da assinatura do SaaS (Korentech → loja). Pix estático, baixa manual.
+model Invoice {
+  id          String        @id @default(cuid())
+  storeId     String
+  store       Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  description String
+  amount      Decimal       @db.Decimal(10, 2)
+  dueDate     DateTime      @db.Date
+  status      InvoiceStatus @default(PENDING)
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([storeId, dueDate])
+}
+
+/// Configuração da plataforma (linha única, id = "default"): recebedor do Pix.
+model PlatformSettings {
+  id        String   @id @default("default")
+  pixKey    String?
+  pixName   String?
+  pixCity   String?
+  updatedAt DateTime @updatedAt
+}

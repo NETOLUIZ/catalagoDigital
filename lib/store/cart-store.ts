@@ -6,6 +6,9 @@ export interface CartLine {
   productName: string;
   unitPrice: number;
   imageUrl: string | null;
+  /** Cor simulada: recorte + cor para tingir a foto na sacola. */
+  maskUrl?: string | null;
+  tintHex?: string | null;
   size: string;
   color: string;
   qty: number;

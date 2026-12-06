@@ -3,10 +3,15 @@ import { USE_MOCK } from "./env";
 import { mockStores } from "./mock-data";
 import type {
   AdminSummary,
+  Invoice,
+  InvoicePix,
+  Banner,
+  BannerInput,
   Order,
   OrderStatus,
   Product,
   Store,
+  StoreInput,
 } from "./types";
 
 function mockEntryFromToken(token: string) {
@@ -31,10 +36,7 @@ export async function getStore(token: string): Promise<Store> {
   return apiFetch<Store>("/api/admin/store", { token });
 }
 
-export async function updateStore(
-  token: string,
-  input: Partial<Pick<Store, "name" | "tagline" | "whatsapp" | "theme">>
-): Promise<Store> {
+export async function updateStore(token: string, input: StoreInput): Promise<Store> {
   if (USE_MOCK) {
     const { store } = mockEntryFromToken(token);
     Object.assign(store, input);
@@ -52,6 +54,15 @@ export async function updateStore(
     token,
     body: JSON.stringify(input),
   });
+}
+
+export async function getProduct(token: string, id: string): Promise<Product> {
+  if (USE_MOCK) {
+    const product = mockEntryFromToken(token).store.products.find((p) => p.id === id);
+    if (!product) throw new ApiError("Produto não encontrado", 404);
+    return product;
+  }
+  return apiFetch<Product>(`/api/admin/products/${id}`, { token });
 }
 
 export async function listProducts(token: string): Promise<Product[]> {
@@ -172,4 +183,48 @@ export async function getSummary(token: string): Promise<AdminSummary> {
     return mockEntryFromToken(token).summary;
   }
   return apiFetch<AdminSummary>("/api/admin/summary", { token });
+}
+
+// ---------- Banners (somente API real) ----------
+
+export async function listBanners(token: string): Promise<Banner[]> {
+  return apiFetch<Banner[]>("/api/admin/banners", { token });
+}
+
+export async function createBanner(token: string, input: BannerInput): Promise<Banner> {
+  return apiFetch<Banner>("/api/admin/banners", {
+    method: "POST",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateBanner(token: string, id: string, input: BannerInput): Promise<Banner> {
+  return apiFetch<Banner>(`/api/admin/banners/${id}`, {
+    method: "PUT",
+    token,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteBanner(token: string, id: string): Promise<void> {
+  await apiFetch<void>(`/api/admin/banners/${id}`, { method: "DELETE", token });
+}
+
+export async function reorderBanners(token: string, ids: string[]): Promise<void> {
+  await apiFetch<void>("/api/admin/banners-order", {
+    method: "PUT",
+    token,
+    body: JSON.stringify({ ids }),
+  });
+}
+
+// ---------- Pagamentos da assinatura ----------
+
+export async function listMyInvoices(token: string): Promise<Invoice[]> {
+  return apiFetch<Invoice[]>("/api/admin/invoices", { token });
+}
+
+export async function getInvoicePix(token: string, id: string): Promise<InvoicePix> {
+  return apiFetch<InvoicePix>(`/api/admin/invoices/${id}/pix`, { token });
 }
