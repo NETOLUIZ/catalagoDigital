@@ -150,6 +150,15 @@ export async function uploadFile(token: string, file: File): Promise<{ url: stri
   });
 }
 
+/** Gera com IA o recorte (PNG transparente) de uma foto já enviada. Só com o backend real. */
+export function generateAiMask(token: string, imageUrl: string): Promise<{ url: string }> {
+  return apiFetch<{ url: string }>("/api/admin/uploads/ai-mask", {
+    method: "POST",
+    token,
+    body: JSON.stringify({ imageUrl }),
+  });
+}
+
 export async function listOrders(token: string, status?: OrderStatus): Promise<Order[]> {
   if (USE_MOCK) {
     const orders = mockEntryFromToken(token).orders;

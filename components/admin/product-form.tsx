@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Wand2, X } from "lucide-react";
+import { Loader2, Plus, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { cn } from "cn";
-import { createProduct, deleteProduct, updateProduct } from "@/lib/api/admin";
+import { createProduct, deleteProduct, generateAiMask, updateProduct } from "@/lib/api/admin";
 import { resolveImageUrl } from "@/lib/api/env";
 import { useAuthStore } from "@/lib/store/auth-store";
 import { TintedImage } from "@/components/store/tinted-image";
@@ -222,6 +222,12 @@ export function ProductForm({ product, categories }: { product?: Product; catego
   }
 
   const mainImage = resolveImageUrl(form.imageUrl);
+  // A IA só trabalha com fotos enviadas pelo painel (ficam no nosso servidor).
+  const canUseAi = Boolean(form.imageUrl?.startsWith("/uploads/"));
+  const aiMask = useMutation({
+    mutationFn: () => generateAiMask(token, form.imageUrl!),
+    onSuccess: ({ url }) => set("maskUrl", url),
+  });
   const maskImage = resolveImageUrl(form.maskUrl);
   const simulatedColors = form.colors.filter((c) => !c.imageUrl);
   const categoryOptions = useMemo(() => Array.from(new Set(categories)).sort(), [categories]);
@@ -478,15 +484,37 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             validate={checkCutout}
           />
           <div className="flex flex-col gap-3 text-sm">
-            <p className="flex items-start gap-2 rounded-[2px] bg-sand p-3">
-              <Wand2 className="mt-0.5 h-4 w-4 shrink-0 text-terracota" aria-hidden="true" />
-              <span>
-                <strong>Geração automática com IA: próxima etapa.</strong> Por enquanto, envie o recorte feito a partir{" "}
-                <em>desta mesma foto principal</em>, sem cortar nem redimensionar — por exemplo com a ferramenta
-                “Remover fundo” do Canva ou do remove.bg. Partes que você não quer tingir (estampa, logo) devem ficar
-                transparentes no recorte.
-              </span>
-            </p>
+            <div className="flex flex-col gap-2 rounded-[2px] bg-sand p-3">
+              <Button
+                variant="secondary"
+                onClick={() => aiMask.mutate()}
+                loading={aiMask.isPending}
+                disabled={!canUseAi}
+                className="self-start"
+              >
+                {!aiMask.isPending && <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                {aiMask.isPending ? "Recortando a peça…" : form.maskUrl ? "Gerar de novo com IA" : "Gerar recorte com IA"}
+              </Button>
+              {aiMask.isPending && (
+                <p role="status" className="flex items-center gap-2 text-xs text-store-muted">
+                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> Leva alguns segundos.
+                </p>
+              )}
+              {aiMask.error && (
+                <p role="alert" className="text-xs font-semibold text-terracota">
+                  {errorMessage(aiMask.error)}
+                </p>
+              )}
+              <p className="flex items-start gap-2 text-xs">
+                <Wand2 className="mt-0.5 h-4 w-4 shrink-0 text-terracota" aria-hidden="true" />
+                <span>
+                  {canUseAi
+                    ? "A IA recorta a peça da foto principal. Funciona melhor com a peça sozinha (cabide, manequim ou estendida) e de cor clara. Em foto com pessoa, a pele também seria pintada."
+                    : "Envie a foto principal acima para gerar o recorte com IA."}{" "}
+                  Se preferir, envie seu próprio PNG sem fundo.
+                </span>
+              </p>
+            </div>
             {mainImage && maskImage ? (
               <div className="flex flex-wrap items-start gap-4">
                 <TintedImage
