@@ -16,7 +16,7 @@ module.exports = {
       name: "catalogo-web",
       cwd: ROOT,
       script: "node_modules/next/dist/bin/next",
-      args: "start -p 3000 -H 127.0.0.1",
+      args: "start -p 3060 -H 127.0.0.1",
       env: { NODE_ENV: "production" },
       max_memory_restart: "600M",
     },

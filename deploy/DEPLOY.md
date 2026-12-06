@@ -2,8 +2,8 @@
 
 Front: `https://catalogo.korentech.com.br` · API e fotos: `https://api.catalogo.korentech.com.br`
 
-Tudo roda na mesma VPS: Nginx → Next.js (porta 3000) e Express (porta 3010), PostgreSQL local, PM2.
-As portas 3000/3010 escutam só em 127.0.0.1; de fora, apenas 22, 80 e 443.
+Tudo roda na mesma VPS: Nginx → Next.js (porta 3060) e Express (porta 3061), PostgreSQL local, PM2.
+As portas 3060/3061 escutam só em 127.0.0.1; de fora, apenas 22, 80 e 443.
 
 ## 0. DNS (painel do domínio)
 
@@ -40,7 +40,7 @@ sudo chown -R $USER:$USER catalogo && cd catalogo
 ```
 DATABASE_URL="postgresql://catalogo:<senha-forte>@localhost:5432/catalogo?schema=public"
 JWT_SECRET="<64+ caracteres aleatórios>"
-PORT=3010
+PORT=3061
 HOST=127.0.0.1
 TRUST_PROXY=1
 ALLOWED_ORIGINS="https://catalogo.korentech.com.br"
@@ -77,7 +77,7 @@ Depois do `db:admin`, apague `SUPER_ADMIN_PASSWORD` do `server/.env`.
 cd /var/www/catalogo
 pm2 start deploy/ecosystem.config.cjs && pm2 save && pm2 startup   # rode o comando que o startup mostrar
 pm2 status
-curl -s http://127.0.0.1:3010/api/health   # {"ok":true}
+curl -s http://127.0.0.1:3061/api/health   # {"ok":true}
 ```
 
 ## 7. Nginx + HTTPS
