@@ -22,11 +22,13 @@ export function SectionHeading({ id, index, title, meta }: SectionHeadingProps) 
         <div className="overflow-hidden">
           <motion.h2
             id={id}
+            // Alvo do link "Pular para o catálogo": recebe foco por código, sem entrar na ordem do Tab.
+            tabIndex={id ? -1 : undefined}
             initial={reduceMotion ? false : { y: "100%" }}
             whileInView={{ y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="font-urban-display text-[length:var(--text-section)] uppercase leading-none text-espresso"
+            className="font-urban-display text-[length:var(--text-section)] uppercase leading-none text-espresso focus-visible:outline-offset-[-3px]"
           >
             {title}
           </motion.h2>

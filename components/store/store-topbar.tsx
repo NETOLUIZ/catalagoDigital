@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ShoppingCart } from "lucide-react";
 import { cartCount, useCartStore } from "@/lib/store/cart-store";
 
@@ -8,9 +8,12 @@ interface StoreTopbarProps {
   slug: string;
   name: string;
   tagline: string;
+  onOpenCart: () => void;
 }
 
-export function StoreTopbar({ slug, name, tagline }: StoreTopbarProps) {
+const noopSubscribe = () => () => {};
+
+export function StoreTopbar({ slug, name, tagline, onOpenCart }: StoreTopbarProps) {
   const setStore = useCartStore((state) => state.setStore);
   const lines = useCartStore((state) => state.lines);
 
@@ -18,7 +21,9 @@ export function StoreTopbar({ slug, name, tagline }: StoreTopbarProps) {
     setStore(slug);
   }, [slug, setStore]);
 
-  const count = cartCount(lines);
+  // A sacola vem do localStorage: só conta depois da hidratação, para o HTML do servidor bater.
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const count = hydrated ? cartCount(lines) : 0;
 
   return (
     <header
@@ -32,7 +37,9 @@ export function StoreTopbar({ slug, name, tagline }: StoreTopbarProps) {
 
       <button
         type="button"
-        aria-label={`Abrir carrinho, ${count} ${count === 1 ? "item" : "itens"}`}
+        onClick={onOpenCart}
+        aria-haspopup="dialog"
+        aria-label={`Abrir sacola, ${count} ${count === 1 ? "item" : "itens"}`}
         className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-transparent text-store-fg shadow-lg shadow-black/20 transition-shadow hover:shadow-xl"
       >
         <ShoppingCart className="h-5 w-5" aria-hidden="true" />
