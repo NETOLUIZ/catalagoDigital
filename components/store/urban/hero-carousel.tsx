@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Play } from "lucide-react";
 import { cn } from "cn";
 import { resolveImageUrl } from "@/lib/api/env";
 import type { Banner } from "@/lib/api/types";
@@ -18,7 +18,10 @@ interface HeroCarouselProps {
 export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps) {
   const reduceMotion = useReducedMotion();
   const [[index, direction], setSlide] = useState<[number, number]>([0, 0]);
+  /** Pausa temporária: mouse ou foco dentro do carrossel. */
   const [paused, setPaused] = useState(false);
+  /** Pausa escolhida pelo usuário no botão (WCAG 2.2.2: conteúdo que se move sozinho precisa de controle). */
+  const [stopped, setStopped] = useState(false);
   const count = banners.length;
 
   const go = useCallback(
@@ -27,12 +30,12 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
   );
 
   useEffect(() => {
-    if (count < 2 || paused || reduceMotion) return;
+    if (count < 2 || paused || stopped || reduceMotion) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") go(1);
     }, AUTOPLAY_MS);
     return () => window.clearInterval(id);
-  }, [count, paused, reduceMotion, go]);
+  }, [count, paused, stopped, reduceMotion, go]);
 
   // Sem banners cadastrados: abertura tipográfica com os dados da loja, sem imagem inventada.
   if (count === 0) {
@@ -51,6 +54,7 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
     );
   }
 
+  const autoRotating = count > 1 && !paused && !stopped && !reduceMotion;
   const banner = banners[index];
   const image = resolveImageUrl(banner.imageUrl);
   const href = banner.link || "#catalogo";
@@ -65,12 +69,15 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
     <section
       aria-roledescription="carrossel"
       aria-label="Novidades"
+      // Com rotação automática o leitor de tela não deve narrar cada troca; com troca manual, sim.
+      aria-live={autoRotating ? "off" : "polite"}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
-      className="relative h-[480px] overflow-hidden bg-espresso text-cream md:h-[460px] lg:h-[540px]"
+      className="relative h-[480px] overflow-hidden bg-espresso text-cream [--focus-ring:var(--color-cream)] md:h-[460px] lg:h-[540px]"
     >
+      <h1 className="sr-only">{storeName}</h1>
       <AnimatePresence initial={false} custom={direction} mode="popLayout">
         <motion.div
           key={banner.id}
@@ -133,6 +140,7 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
               className="group mt-5 inline-flex min-h-11 w-fit items-center gap-3 bg-cream px-5 font-urban-body text-sm font-bold uppercase tracking-wider text-espresso transition-transform active:scale-[0.97]"
             >
               {banner.ctaLabel || "Explorar coleção"}
+              {external && <span className="sr-only">(abre em nova aba)</span>}
               <ArrowUpRight
                 className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
                 aria-hidden="true"
@@ -143,17 +151,30 @@ export function HeroCarousel({ banners, storeName, tagline }: HeroCarouselProps)
       </AnimatePresence>
 
       {count > 1 && (
-        <div className="absolute bottom-0 right-0 z-20 flex items-center gap-3 bg-cream px-3 py-2 text-espresso md:gap-4 md:px-4">
-          <span className="font-urban-mono text-[11px] tabular-nums" aria-hidden="true">
+        <div className="absolute bottom-0 right-0 z-20 flex items-center gap-2 bg-cream px-3 py-2 text-espresso [--focus-ring:var(--color-espresso)] md:gap-4 md:px-4">
+          {!reduceMotion && (
+            <button
+              type="button"
+              onClick={() => setStopped((value) => !value)}
+              aria-label={stopped ? "Retomar rotação automática dos banners" : "Pausar rotação automática dos banners"}
+              className="flex h-11 w-11 items-center justify-center transition-colors hover:bg-sand active:scale-95"
+            >
+              {stopped ? (
+                <Play className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Pause className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          )}
+          <span className="font-urban-mono text-xs tabular-nums" aria-hidden="true">
             {String(index + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
           </span>
-          <div className="flex items-center" role="tablist" aria-label="Escolher banner">
+          <div className="flex items-center" role="group" aria-label="Escolher banner">
             {banners.map((b, i) => (
               <button
                 key={b.id}
                 type="button"
-                role="tab"
-                aria-selected={i === index}
+                aria-current={i === index ? "true" : undefined}
                 aria-label={`Banner ${i + 1}: ${b.title}`}
                 onClick={() => setSlide([i, i > index ? 1 : -1])}
                 className="flex h-11 w-7 items-center justify-center"

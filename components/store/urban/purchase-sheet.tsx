@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
-import { Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { CircleAlert, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { cn } from "cn";
 import { resolveImageUrl } from "@/lib/api/env";
 import {
@@ -17,6 +17,7 @@ import {
 import { buildOrderMessage, buildWhatsAppUrl, productPageUrl } from "@/lib/whatsapp";
 import { useCartStore } from "@/lib/store/cart-store";
 import { TintedImage } from "@/components/store/tinted-image";
+import { ModalDialog } from "./modal-dialog";
 import type { Product } from "@/lib/api/types";
 
 const MAX_QTY = 20;
@@ -27,6 +28,8 @@ interface PurchaseSheetProps {
   whatsapp: string | null;
   onClose: () => void;
   onAddToCart: (item: SheetSelection) => void;
+  /** Tema da loja; padrão urban. */
+  theme?: string;
 }
 
 /** O que o cliente escolheu no sheet, pronto para entrar na sacola. */
@@ -42,7 +45,7 @@ export interface SheetSelection {
   tintHex: string | null;
 }
 
-export function PurchaseSheet({ product, whatsapp, onClose, onAddToCart }: PurchaseSheetProps) {
+export function PurchaseSheet({ product, whatsapp, onClose, onAddToCart, theme }: PurchaseSheetProps) {
   if (typeof document === "undefined") return null;
 
   return createPortal(
@@ -54,6 +57,7 @@ export function PurchaseSheet({ product, whatsapp, onClose, onAddToCart }: Purch
           whatsapp={whatsapp}
           onClose={onClose}
           onAddToCart={onAddToCart}
+          theme={theme}
         />
       )}
     </AnimatePresence>,
@@ -70,16 +74,18 @@ function SheetBody({
   whatsapp,
   onClose,
   onAddToCart,
+  theme,
 }: {
   product: Product;
   whatsapp: string | null;
   onClose: () => void;
   onAddToCart: (item: SheetSelection) => void;
+  theme?: string;
 }) {
   const reduceMotion = useReducedMotion();
   const dragControls = useDragControls();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const uid = useId();
+  const colorsRef = useRef<HTMLDivElement>(null);
   const sizesRef = useRef<HTMLDivElement>(null);
 
   const [color, setColor] = useState<string | null>(() => firstAvailableColor(product));
@@ -89,7 +95,8 @@ function SheetBody({
       : null
   );
   const [qty, setQty] = useState(1);
-  const [error, setError] = useState<string | null>(null);
+  /** Qual campo falhou na validação: o erro fica ligado a ele por aria-describedby. */
+  const [error, setError] = useState<{ field: "color" | "size" | "combo"; message: string } | null>(null);
 
   const activeColor = product.colors.find((c) => c.name === color) ?? null;
   const storeSlug = useCartStore((s) => s.storeSlug);
@@ -103,37 +110,6 @@ function SheetBody({
   const needsColor = product.colors.length > 0;
   const comboOk = isVariantAvailable(product, color, size);
   const available = isProductAvailable(product);
-
-  // Foco, Esc, trava de rolagem e retorno do foco ao fechar.
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
-
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-      if (e.key !== "Tab" || !panelRef.current) return;
-      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-      previous?.focus();
-    };
-  }, [onClose]);
 
   function selectColor(name: string) {
     setColor(name);
@@ -149,16 +125,17 @@ function SheetBody({
   /** Valida a seleção; mostra o erro e devolve false se faltar algo. */
   function validate(): boolean {
     if (needsColor && !color) {
-      setError("Escolha uma cor.");
+      setError({ field: "color", message: "Escolha uma cor." });
+      colorsRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
       return false;
     }
     if (needsSize && !size) {
-      setError("Escolha um tamanho para continuar.");
-      sizesRef.current?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();
+      setError({ field: "size", message: "Escolha um tamanho para continuar." });
+      sizesRef.current?.querySelector<HTMLInputElement>("input:not(:disabled)")?.focus();
       return false;
     }
     if (!comboOk) {
-      setError("Essa combinação está indisponível.");
+      setError({ field: "combo", message: "Essa combinação está indisponível." });
       return false;
     }
     return true;
@@ -174,6 +151,8 @@ function SheetBody({
     const message = buildOrderMessage({
       productName: product.name,
       unitPrice: unit,
+      originalPrice: hasPromo(product) ? product.price : null,
+      description: product.description,
       color,
       size,
       quantity: qty,
@@ -188,9 +167,10 @@ function SheetBody({
   }
 
   const titleId = `sheet-title-${product.id}`;
+  const errorId = `${uid}-erro`;
 
   return (
-    <div data-theme="urban" className="fixed inset-0 z-50 font-urban-body">
+    <ModalDialog onClose={onClose} labelledBy={titleId} theme={theme}>
       <motion.div
         aria-hidden="true"
         onClick={onClose}
@@ -198,14 +178,10 @@ function SheetBody({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
-        className="absolute inset-0 bg-charcoal/50"
+        className="absolute inset-0 bg-black/60"
       />
 
       <motion.div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
         initial={reduceMotion ? { opacity: 0 } : { y: "100%" }}
         animate={reduceMotion ? { opacity: 1 } : { y: 0 }}
         exit={reduceMotion ? { opacity: 0 } : { y: "100%" }}
@@ -232,7 +208,6 @@ function SheetBody({
           <span className="w-11" />
           <span className="h-1 w-10 rounded-full bg-line" aria-hidden="true" />
           <button
-            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Fechar"
@@ -283,7 +258,7 @@ function SheetBody({
                   </span>
                 )}
               </p>
-              <p className="mt-2 line-clamp-4 text-[length:var(--text-body)] leading-relaxed text-charcoal/80">
+              <p className="mt-2 text-[length:var(--text-body)] leading-relaxed text-pretty text-charcoal/80">
                 {product.description}
               </p>
             </div>
@@ -294,34 +269,55 @@ function SheetBody({
               <legend className="font-urban-mono text-[length:var(--text-tag)] uppercase tracking-[0.15em] text-store-muted">
                 Cor — <span className="text-charcoal">{color ?? "escolha"}</span>
               </legend>
-              <div className="mt-2 flex flex-wrap gap-1">
-                {product.colors.map((c) => {
+              <div ref={colorsRef} className="mt-2 flex flex-wrap gap-1">
+                {product.colors.map((c, i) => {
                   const disabled = !isColorAvailable(product, c.name);
                   const selected = c.name === color;
+                  const id = `${uid}-cor-${i}`;
                   return (
-                    <button
-                      key={c.name}
-                      type="button"
-                      onClick={() => selectColor(c.name)}
-                      disabled={disabled}
-                      aria-pressed={selected}
-                      aria-label={disabled ? `${c.name}, indisponível` : c.name}
-                      className="relative flex h-11 w-11 items-center justify-center rounded-full disabled:cursor-not-allowed"
-                    >
-                      <span
-                        className={cn(
-                          "absolute inset-1 rounded-full ring-2 transition-[box-shadow,transform] duration-300",
-                          selected ? "scale-100 ring-espresso" : "scale-90 ring-transparent"
+                    <div key={c.name} className="relative">
+                      <input
+                        id={id}
+                        type="radio"
+                        name={`${uid}-cor`}
+                        value={c.name}
+                        checked={selected}
+                        disabled={disabled}
+                        onChange={() => selectColor(c.name)}
+                        aria-describedby={error?.field === "color" ? errorId : undefined}
+                        className="peer sr-only"
+                      />
+                      <label
+                        htmlFor={id}
+                        className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-full peer-disabled:cursor-not-allowed peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-espresso"
+                      >
+                        <span className="sr-only">
+                          {c.name}
+                          {disabled ? ", indisponível" : ""}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute inset-1 rounded-full border-2 transition-[border-color,transform] duration-300",
+                            selected ? "scale-100 border-espresso" : "scale-90 border-transparent"
+                          )}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "h-7 w-7 rounded-full border border-black/20 forced-color-adjust-none",
+                            disabled && "opacity-40"
+                          )}
+                          style={{ backgroundColor: c.hex }}
+                        />
+                        {disabled && (
+                          <span
+                            className="absolute h-[2px] w-8 rotate-45 bg-espresso/70 forced-color-adjust-none"
+                            aria-hidden="true"
+                          />
                         )}
-                      />
-                      <span
-                        className={cn("h-7 w-7 rounded-full ring-1 ring-black/10", disabled && "opacity-40")}
-                        style={{ backgroundColor: c.hex }}
-                      />
-                      {disabled && (
-                        <span className="absolute h-[2px] w-8 rotate-45 bg-espresso/70" aria-hidden="true" />
-                      )}
-                    </button>
+                      </label>
+                    </div>
                   );
                 })}
               </div>
@@ -332,30 +328,40 @@ function SheetBody({
             <fieldset className="mt-5">
               <legend className="font-urban-mono text-[length:var(--text-tag)] uppercase tracking-[0.15em] text-store-muted">
                 Tamanho <span aria-hidden="true">*</span>
-                <span className="sr-only">(obrigatório)</span>
               </legend>
               <div ref={sizesRef} className="mt-2 flex flex-wrap gap-2">
-                {product.sizes.map((s) => {
+                {product.sizes.map((s, i) => {
                   const disabled = !isVariantAvailable(product, color, s);
                   const selected = s === size;
+                  const id = `${uid}-tam-${i}`;
                   return (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => selectSize(s)}
-                      disabled={disabled}
-                      aria-pressed={selected}
-                      aria-label={disabled ? `${s}, indisponível nessa cor` : s}
-                      className={cn(
-                        "min-h-11 min-w-12 rounded-[2px] border px-3 font-urban-mono text-sm font-bold transition-colors active:scale-95",
-                        selected
-                          ? "border-espresso bg-espresso text-cream"
-                          : "border-line bg-sand text-charcoal hover:border-espresso",
-                        disabled && "cursor-not-allowed border-line bg-transparent text-store-muted line-through hover:border-line"
-                      )}
-                    >
-                      {s}
-                    </button>
+                    <div key={s} className="relative">
+                      <input
+                        id={id}
+                        type="radio"
+                        name={`${uid}-tam`}
+                        value={s}
+                        checked={selected}
+                        disabled={disabled}
+                        required
+                        onChange={() => selectSize(s)}
+                        aria-describedby={error?.field === "size" ? errorId : undefined}
+                        className="peer sr-only"
+                      />
+                      <label
+                        htmlFor={id}
+                        className={cn(
+                          "flex min-h-11 min-w-12 cursor-pointer items-center justify-center rounded-[2px] border-2 px-3 font-urban-mono text-sm font-bold transition-colors active:scale-95 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-espresso peer-disabled:cursor-not-allowed",
+                          selected
+                            ? "border-espresso bg-espresso text-cream"
+                            : "border-warm bg-sand text-charcoal hover:border-espresso",
+                          disabled && "border-line bg-transparent text-store-muted line-through hover:border-line"
+                        )}
+                      >
+                        {s}
+                        {disabled && <span className="sr-only">, indisponível nessa cor</span>}
+                      </label>
+                    </div>
                   );
                 })}
               </div>
@@ -373,7 +379,7 @@ function SheetBody({
               <div
                 role="group"
                 aria-labelledby={`qty-${product.id}`}
-                className="mt-2 inline-flex items-center border border-line"
+                className="mt-2 inline-flex items-center border border-warm"
               >
                 <button
                   type="button"
@@ -384,7 +390,7 @@ function SheetBody({
                 >
                   <Minus className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <output aria-live="polite" className="w-10 text-center font-urban-mono text-base font-bold tabular-nums">
+                <output className="w-10 text-center font-urban-mono text-base font-bold tabular-nums">
                   {qty}
                 </output>
                 <button
@@ -420,8 +426,13 @@ function SheetBody({
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 1rem)" }}
         >
           {error && (
-            <p role="alert" className="mb-2 text-sm font-semibold text-terracota">
-              {error}
+            <p
+              id={errorId}
+              role="alert"
+              className="mb-2 flex items-start gap-2 text-sm font-semibold text-terracota"
+            >
+              <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {error.message}
             </p>
           )}
           <div className="flex flex-col gap-2">
@@ -446,6 +457,6 @@ function SheetBody({
           </div>
         </div>
       </motion.div>
-    </div>
+    </ModalDialog>
   );
 }

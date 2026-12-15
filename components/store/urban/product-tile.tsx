@@ -14,10 +14,14 @@ import type { Product } from "@/lib/api/types";
 
 const MAX_SWATCHES = 4;
 
-function badgeFor(product: Product): { label: string; tone: "accent" | "dark" } | null {
-  if (!isProductAvailable(product)) return { label: "Esgotado", tone: "dark" };
-  if (hasPromo(product)) return { label: `−${discountPercent(product)}%`, tone: "accent" };
-  if (product.isNew) return { label: "New drop", tone: "accent" };
+/** `label` é o selo visual; `spoken` é o texto equivalente para leitores de tela. */
+function badgeFor(product: Product): { label: string; spoken: string; tone: "accent" | "dark" } | null {
+  if (!isProductAvailable(product)) return { label: "Esgotado", spoken: "Esgotado", tone: "dark" };
+  if (hasPromo(product)) {
+    const pct = discountPercent(product);
+    return { label: `−${pct}%`, spoken: `${pct}% de desconto`, tone: "accent" };
+  }
+  if (product.isNew) return { label: "New drop", spoken: "Lançamento", tone: "accent" };
   return null;
 }
 
@@ -43,12 +47,11 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       className="group flex min-w-0 flex-col"
     >
-      <button
-        type="button"
-        tabIndex={-1}
+      {/* Atalho só para mouse e toque: quem usa teclado ou leitor de tela tem o botão "Comprar" abaixo. */}
+      <div
         aria-hidden="true"
         onClick={() => onBuy(product)}
-        className="relative block aspect-[3/4] w-full overflow-hidden rounded-[4px] bg-sand"
+        className="relative block aspect-[3/4] w-full cursor-pointer overflow-hidden rounded-[4px] bg-sand"
       >
         {image && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -58,7 +61,7 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
             loading="lazy"
             decoding="async"
             className={cn(
-              "h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]",
+              "h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.04]",
               !available && "opacity-60 grayscale"
             )}
           />
@@ -73,11 +76,11 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
             {badge.label}
           </span>
         )}
-      </button>
+      </div>
 
       <div className="flex flex-1 flex-col gap-1.5 pt-3">
         <div className="flex items-start justify-between gap-2">
-          <p className="font-urban-mono text-[10px] uppercase tracking-[0.15em] text-store-muted">
+          <p className="font-urban-mono text-xs uppercase tracking-[0.15em] text-store-muted">
             {product.category}
           </p>
           {product.colors.length > 0 && (
@@ -85,15 +88,14 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
               {product.colors.slice(0, MAX_SWATCHES).map((color) => (
                 <li
                   key={color.name}
-                  title={color.name}
-                  className="h-2.5 w-2.5 rounded-full ring-1 ring-line"
+                  className="h-2.5 w-2.5 rounded-full ring-1 ring-line forced-color-adjust-none"
                   style={{ backgroundColor: color.hex }}
                 >
                   <span className="sr-only">{color.name}</span>
                 </li>
               ))}
               {extraColors > 0 && (
-                <li className="font-urban-mono text-[10px] text-store-muted">+{extraColors}</li>
+                <li className="font-urban-mono text-xs text-store-muted">+{extraColors}</li>
               )}
             </ul>
           )}
@@ -102,6 +104,8 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
         <h3 className="line-clamp-2 font-urban-body text-[length:var(--text-product)] font-semibold leading-snug text-charcoal">
           {product.name}
         </h3>
+
+        {badge && <p className="sr-only">{badge.spoken}</p>}
 
         <p className="flex flex-wrap items-baseline gap-x-2 font-urban-mono">
           <span
@@ -125,10 +129,10 @@ export function ProductTile({ product, onBuy }: ProductTileProps) {
           onClick={() => onBuy(product)}
           disabled={!available}
           aria-label={available ? `Comprar ${product.name}` : `${product.name} esgotado`}
-          className="mt-auto flex min-h-11 w-full items-center justify-between rounded-[2px] bg-espresso px-3 font-urban-body text-xs font-bold uppercase tracking-[0.14em] text-cream transition-[transform,background-color] hover:bg-charcoal active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-line disabled:text-store-muted md:text-[13px]"
+          className="mt-auto flex min-h-11 w-full scroll-mt-40 items-center justify-between rounded-[2px] bg-espresso px-3 font-urban-body text-xs font-bold uppercase tracking-[0.14em] text-cream transition-[transform,background-color] hover:bg-charcoal active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-line disabled:text-store-muted md:text-[0.8125rem]"
         >
           {available ? "Comprar" : "Esgotado"}
-          <span aria-hidden="true" className="font-urban-mono transition-transform group-hover:translate-x-0.5">
+          <span aria-hidden="true" className="font-urban-mono transition-transform motion-safe:group-hover:translate-x-0.5">
             →
           </span>
         </button>

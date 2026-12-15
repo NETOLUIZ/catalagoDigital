@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Menu, MessageCircle, Search, ShoppingBag, X } from "lucide-react";
 import { cn } from "cn";
 import { resolveImageUrl } from "@/lib/api/env";
+import { scrollToId } from "@/lib/scroll";
 
 interface UrbanHeaderProps {
   name: string;
@@ -36,6 +37,7 @@ export function UrbanHeader({
 }: UrbanHeaderProps) {
   const reduceMotion = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const logo = resolveImageUrl(logoUrl);
 
   useEffect(() => {
@@ -46,7 +48,13 @@ export function UrbanHeader({
     <header className="sticky top-0 z-40 border-b border-line bg-cream/95 backdrop-blur-sm">
       <div className="mx-auto grid h-16 max-w-[1440px] grid-cols-[1fr_auto_1fr] items-center px-2 md:px-6 lg:h-20 lg:px-8">
         <div className="flex items-center">
-          <button type="button" onClick={onOpenMenu} aria-label="Abrir menu" className={iconButton}>
+          <button
+            type="button"
+            onClick={onOpenMenu}
+            aria-label="Abrir menu"
+            aria-haspopup="dialog"
+            className={iconButton}
+          >
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -67,6 +75,7 @@ export function UrbanHeader({
 
         <div className="flex items-center justify-end gap-1">
           <button
+            ref={toggleRef}
             type="button"
             onClick={onToggleSearch}
             aria-label={searchOpen ? "Fechar busca" : "Buscar produtos"}
@@ -85,7 +94,7 @@ export function UrbanHeader({
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Falar com a loja no WhatsApp"
+              aria-label="Falar com a loja no WhatsApp (abre em nova aba)"
               className={iconButton}
             >
               <MessageCircle className="h-5 w-5" aria-hidden="true" />
@@ -95,6 +104,7 @@ export function UrbanHeader({
             type="button"
             onClick={onOpenCart}
             aria-label={`Abrir sacola, ${cartCount} ${cartCount === 1 ? "item" : "itens"}`}
+            aria-haspopup="dialog"
             className={cn(iconButton, "relative")}
           >
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />
@@ -128,11 +138,11 @@ export function UrbanHeader({
             transition={{ duration: 0.2, ease: "easeOut" }}
             className="overflow-hidden border-t border-line"
           >
+            <search>
             <form
-              role="search"
               onSubmit={(e) => {
                 e.preventDefault();
-                document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+                scrollToId("catalogo");
               }}
               className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-3 md:px-6 lg:px-8"
             >
@@ -143,15 +153,27 @@ export function UrbanHeader({
               <input
                 id="busca-input"
                 ref={inputRef}
+                name="q"
                 type="search"
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && onToggleSearch()}
-                placeholder="Buscar peça, categoria…"
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape") return;
+                  // Fecha a busca e devolve o foco ao botão que a abriu (o campo deixa de existir).
+                  e.stopPropagation();
+                  onToggleSearch();
+                  toggleRef.current?.focus();
+                }}
+                placeholder="Ex.: camiseta, tênis…"
                 autoComplete="off"
-                className="min-h-11 w-full min-w-0 bg-transparent font-urban-body text-base text-charcoal placeholder:text-store-muted focus:outline-none"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="search"
+                className="min-h-11 w-full min-w-0 bg-transparent font-urban-body text-base text-charcoal placeholder:text-store-muted"
               />
             </form>
+            </search>
           </motion.div>
         )}
       </AnimatePresence>

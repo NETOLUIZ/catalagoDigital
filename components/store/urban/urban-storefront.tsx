@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "cn";
 import {
@@ -11,6 +11,7 @@ import {
   visibleProducts,
 } from "@/lib/catalog";
 import { buildWhatsAppUrl, whatsappDigits } from "@/lib/whatsapp";
+import { scrollToId } from "@/lib/scroll";
 import type { Product, StorePublic } from "@/lib/api/types";
 import { UrbanHeader } from "./urban-header";
 import { UrbanMenu } from "./urban-menu";
@@ -56,6 +57,9 @@ export function UrbanStorefront({
   );
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  /** Resultado da busca/filtro para leitores de tela (a lista muda sem mover o foco). */
+  const [announcement, setAnnouncement] = useState("");
+  const toastTimer = useRef<number | undefined>(undefined);
 
   const hydrated = useHydrated();
   const lines = useCartStore((s) => s.lines);
@@ -65,6 +69,8 @@ export function UrbanStorefront({
 
   // Sacola é por loja: ao trocar de loja, começa vazia.
   useEffect(() => setStore(store.slug), [store.slug, setStore]);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -80,6 +86,24 @@ export function UrbanStorefront({
   );
   const heroBanners = useMemo(() => bannersFor(store.banners, "HERO"), [store.banners]);
   const editorials = useMemo(() => bannersFor(store.banners, "EDITORIAL"), [store.banners]);
+
+  // Anuncia quantas peças sobraram, sem falar a cada letra digitada (debounce) e sem anunciar a carga inicial.
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const total = filtered.length;
+    const noun = total === 1 ? "peça encontrada" : "peças encontradas";
+    const scope = query.trim()
+      ? ` para “${query.trim()}”`
+      : category !== ALL_CATEGORIES
+        ? ` em ${category}`
+        : "";
+    const id = window.setTimeout(() => setAnnouncement(`${total} ${noun}${scope}`), 600);
+    return () => window.clearTimeout(id);
+  }, [filtered.length, category, query]);
 
   const phone = whatsappDigits(store.whatsapp);
   const whatsappUrl = phone ? buildWhatsAppUrl(phone) : null;
@@ -114,7 +138,10 @@ export function UrbanStorefront({
         item.quantity
       );
       closeSheet();
-      setToast(`${item.quantity}× ${item.product.name}`);
+      // Espera a ficha terminar de sair: enquanto o <dialog> está aberto, o resto da página é inerte
+      // e o leitor de tela não anunciaria o aviso.
+      window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => setToast(`${item.quantity}× ${item.product.name}`), 400);
     },
     [addLine, closeSheet]
   );
@@ -122,7 +149,7 @@ export function UrbanStorefront({
   function selectCategory(value: string) {
     setCategory(value);
     setMenuOpen(false);
-    document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" });
+    scrollToId("catalogo");
   }
 
   function countFor(value: string) {
@@ -131,6 +158,13 @@ export function UrbanStorefront({
 
   return (
     <div id="topo" className="flex min-h-screen flex-col overflow-x-clip bg-cream font-urban-body text-charcoal">
+      <a
+        href="#latest-drop"
+        className="skip-link bg-espresso px-4 py-3 text-sm font-bold text-cream [--focus-ring:var(--color-cream)]"
+      >
+        Pular para os produtos
+      </a>
+
       <UrbanHeader
         name={store.name}
         logoUrl={store.logoUrl}
@@ -157,7 +191,6 @@ export function UrbanStorefront({
 
         <section
           id="catalogo"
-          aria-labelledby="latest-drop"
           className="mx-auto max-w-[1440px] scroll-mt-16 px-3 pt-10 md:px-6 lg:scroll-mt-20 lg:px-8 lg:pt-16"
         >
           <SectionHeading
@@ -168,10 +201,14 @@ export function UrbanStorefront({
           />
 
           <nav
-            aria-label="Categorias"
-            className="sticky top-16 z-30 -mx-3 bg-cream/95 px-3 py-3 backdrop-blur-sm md:-mx-6 md:px-6 lg:top-20 lg:-mx-8 lg:px-8"
+            aria-label="Filtrar por categoria"
+            className="sticky top-16 z-30 -mx-3 bg-cream/95 px-3 py-1 backdrop-blur-sm md:-mx-6 md:px-6 lg:top-20 lg:-mx-8 lg:px-8"
           >
-            <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {/* py-2/px-1: folga interna para o anel de foco não ser cortado pela rolagem horizontal */}
+            <ul
+              role="list"
+              className="flex gap-2 overflow-x-auto px-1 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {categories.map((value) => {
                 const active = value === category;
                 return (
@@ -181,12 +218,12 @@ export function UrbanStorefront({
                       onClick={() => setCategory(value)}
                       aria-pressed={active}
                       className={cn(
-                        "flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[2px] px-4 text-[13px] font-bold uppercase tracking-[0.08em] transition-colors duration-300 active:scale-95",
+                        "flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[2px] px-4 text-[0.8125rem] font-bold uppercase tracking-[0.08em] transition-colors duration-300 active:scale-95",
                         active ? "bg-espresso text-cream" : "bg-sand text-charcoal hover:bg-line"
                       )}
                     >
                       {value}
-                      <span className={cn("font-urban-mono text-[10px]", active ? "text-cream/70" : "text-store-muted")}>
+                      <span className={cn("font-urban-mono text-xs", active ? "text-cream/70" : "text-store-muted")}>
                         {countFor(value)}
                       </span>
                     </button>
@@ -197,7 +234,7 @@ export function UrbanStorefront({
           </nav>
 
           {query.trim() && (
-            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-store-muted" role="status">
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-store-muted">
               Resultados para “<span className="font-semibold text-charcoal">{query.trim()}</span>”
               <button
                 type="button"
@@ -230,7 +267,7 @@ export function UrbanStorefront({
             <div className="mt-4 flex flex-col gap-16 lg:mt-6 lg:gap-24">
               {blocks.map((block, i) => (
                 <Fragment key={i}>
-                  <ul key={category} className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12 wide:grid-cols-5">
+                  <ul key={category} role="list" className="grid grid-cols-2 gap-x-3 gap-y-8 md:grid-cols-3 md:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-12 wide:grid-cols-5">
                     {block.map((product) => (
                       <li key={product.id} className="flex min-w-0">
                         <ProductTile product={product} onBuy={setSelected} />
@@ -280,9 +317,13 @@ export function UrbanStorefront({
 
       <CartDrawer open={cartOpen} onClose={closeCart} products={store.products} whatsapp={phone} />
 
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 [--focus-ring:var(--color-cream)]"
         style={{ paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)" }}
       >
         <AnimatePresence>
@@ -296,7 +337,7 @@ export function UrbanStorefront({
               className="pointer-events-auto flex w-full max-w-[440px] items-center justify-between gap-3 rounded-[2px] bg-charcoal py-2 pl-4 pr-2 text-cream"
             >
               <p className="min-w-0 truncate text-sm">
-                <span className="font-urban-mono text-[11px] uppercase tracking-[0.15em] text-cream/70">
+                <span className="font-urban-mono text-xs uppercase tracking-[0.15em] text-cream/70">
                   Na sacola ·{" "}
                 </span>
                 {toast}

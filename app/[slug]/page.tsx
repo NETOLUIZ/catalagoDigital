@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getPublicStore } from "@/lib/api/public";
 import { ThemeScope } from "@/components/theme-scope";
-import { StoreTopbar } from "@/components/store/store-topbar";
-import { MarqueeStrip } from "@/components/store/marquee-strip";
-import { StoreCatalog } from "@/components/store/store-catalog";
+import { ClassicStorefront } from "@/components/store/classic-storefront";
 import { UrbanStorefront } from "@/components/store/urban/urban-storefront";
 import { brandCss } from "@/lib/brand";
 import { effectivePrice, formatBRL } from "@/lib/catalog";
@@ -67,9 +65,7 @@ export default async function StorePage({ params, searchParams }: StorePageProps
 
   return (
     <ThemeScope theme={store.theme} className="flex min-h-screen flex-col">
-      <StoreTopbar slug={store.slug} name={store.name} tagline={store.tagline} />
-      <MarqueeStrip />
-      <StoreCatalog products={store.products} theme={store.theme} />
+      <ClassicStorefront store={store} initialProductId={typeof p === "string" ? p : undefined} />
     </ThemeScope>
   );
 }

@@ -19,10 +19,7 @@ export function EditorialBanner({ banner, flipped }: EditorialBannerProps) {
   const external = /^https?:\/\//.test(href);
 
   return (
-    <section
-      aria-label={banner.title}
-      className="grid items-end md:grid-cols-12 md:gap-8"
-    >
+    <section className="grid items-end md:grid-cols-12 md:gap-8">
       <div
         className={cn(
           "relative aspect-[4/5] overflow-hidden rounded-[4px] bg-sand md:col-span-7 md:aspect-[16/11]",
@@ -70,6 +67,7 @@ export function EditorialBanner({ banner, flipped }: EditorialBannerProps) {
           className="group mt-5 inline-flex min-h-11 items-center gap-2 border-b-2 border-espresso font-urban-body text-sm font-bold uppercase tracking-wider text-espresso transition-colors hover:border-terracota hover:text-terracota"
         >
           {banner.ctaLabel || "Ver coleção"}
+          {external && <span className="sr-only">(abre em nova aba)</span>}
           <ArrowUpRight
             className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
             aria-hidden="true"

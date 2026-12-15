@@ -153,6 +153,7 @@
  * preview do painel sem afetar o resto do admin (que usa --background/--foreground acima).
  */
 [data-theme="refined"] {
+  color-scheme: light;
   --store-bg: #f6f1e7;
   --store-surface: #fffdf8;
   --store-fg: #2a2117;
@@ -163,9 +164,21 @@
   --store-danger: #dc2626;
   --store-font-display: var(--font-refined-display);
   --store-font-body: var(--font-refined-body);
+  /* Mesmos nomes do Urban: ficha de compra e sacola são compartilhadas entre os temas. */
+  --focus-ring: var(--urban-espresso);
+  --urban-cream: var(--store-bg);
+  --urban-espresso: var(--store-accent);
+  --urban-terracota: #b42318;
+  --urban-sand: #ebe3d2;
+  --urban-charcoal: var(--store-fg);
+  --urban-warm: #7d6f5a;
+  --urban-line: var(--store-border);
+  --font-urban-display: var(--font-refined-display);
+  --font-urban-body: var(--font-refined-body);
 }
 
 [data-theme="street"] {
+  color-scheme: dark;
   --store-bg: #0b0b0c;
   --store-surface: #17181a;
   --store-fg: #f5f5f4;
@@ -176,6 +189,16 @@
   --store-danger: #f87171;
   --store-font-display: var(--font-street-display);
   --store-font-body: var(--font-street-body);
+  --focus-ring: var(--urban-espresso);
+  --urban-cream: var(--store-bg);
+  --urban-espresso: var(--store-accent);
+  --urban-terracota: var(--store-danger);
+  --urban-sand: var(--store-surface);
+  --urban-charcoal: var(--store-fg);
+  --urban-warm: #71717a;
+  --urban-line: var(--store-border);
+  --font-urban-display: var(--font-street-display);
+  --font-urban-body: var(--font-street-body);
 }
 
 /*
@@ -183,6 +206,9 @@
  * 60% creme (fundo), 30% espresso (estrutura), 10% terracota (destaque).
  */
 [data-theme="urban"] {
+  color-scheme: light;
+  /* Cor do anel de foco; seções escuras (menu, rodapé, banner) trocam para creme. */
+  --focus-ring: var(--urban-espresso);
   --urban-cream: #f5f2e8;
   --urban-espresso: #39271e;
   --urban-terracota: #b74428;
@@ -208,7 +234,7 @@
   --text-product: clamp(0.875rem, 0.8rem + 0.25vw, 1rem); /* 14 → 16 */
   --text-price: clamp(1.125rem, 0.95rem + 0.6vw, 1.375rem); /* 18 → 22 */
   --text-body: clamp(0.875rem, 0.8rem + 0.25vw, 1rem); /* 14 → 16 */
-  --text-tag: 0.6875rem; /* 11 */
+  --text-tag: 0.75rem; /* 12 */
 }
 
 @layer base {
@@ -222,14 +248,64 @@
     @apply font-sans;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
+  /* Rolagem da página travada enquanto um <dialog> modal estiver aberto. */
+  body:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  /* Link "Pular para o conteúdo": invisível até receber foco pelo teclado (aparece no canto superior). */
+  .skip-link:not(:focus) {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+  }
+  .skip-link:focus {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 60;
+  }
+
+  /*
+   * Foco visível na vitrine: contorno de 3px com folga, contraste >= 3:1 (WCAG 2.4.7/1.4.11).
+   * Cada seção pode trocar --focus-ring (ex.: creme sobre fundo escuro).
+   */
+  [data-theme] :focus-visible {
+    outline: 3px solid var(--focus-ring, var(--store-accent));
+    outline-offset: 3px;
+  }
+}
+
+/*
+ * Reforço quando o sistema pede mais contraste: bordas e textos secundários da vitrine
+ * deixam de usar os tons suaves da identidade.
+ */
+@media (prefers-contrast: more) {
+  [data-theme="urban"] {
+    --urban-line: #5e564c;
+    --store-muted-fg: #39271e;
+  }
+}
+
+/*
+ * Movimento reduzido, caso a caso: some o movimento (rolagem suave, zoom, deslocamento),
+ * mas as trocas de cor e de opacidade continuam. As animações do framer-motion
+ * já respeitam useReducedMotion nos componentes.
+ */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  [data-theme] :active {
+    scale: none;
+  }
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"] {
+    animation: none !important;
   }
 }

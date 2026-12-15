@@ -85,6 +85,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: "Catálogo Virtual",
   description: "Catálogo virtual multi-loja — Korentech",
+  // Opta pela escala de texto do sistema operacional (Android/ChromeOS/iOS): 1rem acompanha o ajuste do usuário.
+  other: { "text-scale": "scale" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
@@ -9,6 +9,7 @@ import { formatBRL, isVariantAvailable } from "@/lib/catalog";
 import { buildCartMessage, buildWhatsAppUrl, productPageUrl } from "@/lib/whatsapp";
 import { cartTotal, useCartStore, type CartLine } from "@/lib/store/cart-store";
 import { TintedImage } from "@/components/store/tinted-image";
+import { ModalDialog } from "./modal-dialog";
 import type { Product } from "@/lib/api/types";
 
 const MAX_QTY = 20;
@@ -19,6 +20,8 @@ interface CartDrawerProps {
   products: Product[];
   /** Dígitos do WhatsApp da loja; null bloqueia a finalização. */
   whatsapp: string | null;
+  /** Tema da loja; padrão urban. */
+  theme?: string;
 }
 
 /** Linha ainda pode ser pedida? (produto ativo e combinação com estoque, conforme o catálogo atual) */
@@ -28,10 +31,11 @@ function lineAvailable(line: CartLine, products: Product[]): boolean {
   return isVariantAvailable(product, line.color || null, line.size || null);
 }
 
-export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProps) {
+export function CartDrawer({ open, onClose, products, whatsapp, theme }: CartDrawerProps) {
   const reduceMotion = useReducedMotion();
-  const closeRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const uid = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const clearRef = useRef<HTMLButtonElement>(null);
   const lines = useCartStore((s) => s.lines);
   const customerName = useCartStore((s) => s.customerName);
   const note = useCartStore((s) => s.note);
@@ -39,10 +43,17 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
   const { incrementLine, decrementLine, removeLine, setCustomerName, setNote, clear } =
     useCartStore.getState();
   const [sent, setSent] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  /** Mensagem para leitores de tela (item removido, sacola esvaziada). */
+  const [status, setStatus] = useState("");
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setSent(false);
+    if (open) {
+      setSent(false);
+      setConfirmClear(false);
+      setStatus("");
+    }
   }
 
   const unavailable = lines.filter((l) => !lineAvailable(l, products));
@@ -50,50 +61,44 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
   const count = lines.reduce((sum, l) => sum + l.qty, 0);
   const canCheckout = !!whatsapp && lines.length > 0 && unavailable.length === 0;
 
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const { overflow } = document.body.style;
-    document.body.style.overflow = "hidden";
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-      if (e.key !== "Tab" || !panelRef.current) return;
-      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input, textarea, a[href]'
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", onKey);
-      previous?.focus();
-    };
-  }, [open, onClose]);
+  /** Remove a linha e avisa: o foco volta ao título, porque o botão que o usuário apertou deixa de existir. */
+  function removeItem(line: CartLine) {
+    removeLine(line.productId, line.size, line.color);
+    setStatus(`${line.productName} removido da sacola`);
+    titleRef.current?.focus();
+  }
+
+  function confirmClearBag() {
+    clear();
+    setConfirmClear(false);
+    setStatus("Sacola esvaziada");
+    titleRef.current?.focus();
+  }
+
+  function cancelClear() {
+    setConfirmClear(false);
+    requestAnimationFrame(() => clearRef.current?.focus());
+  }
 
   function checkout() {
     if (!whatsapp || !canCheckout) return;
     const message = buildCartMessage({
       customerName,
       note,
-      items: lines.map((l) => ({
+      items: lines.map((l) => {
+        const product = products.find((p) => p.id === l.productId);
+        return {
         productName: l.productName,
         unitPrice: l.unitPrice,
+        originalPrice: product && l.unitPrice < product.price ? product.price : null,
+        description: product?.description ?? null,
         color: l.color || null,
         size: l.size || null,
         quantity: l.qty,
         productUrl: storeSlug ? productPageUrl(storeSlug, l.productId) : null,
         simulatedColor: !!l.tintHex,
-      })),
+        };
+      }),
     });
     window.open(buildWhatsAppUrl(whatsapp, message), "_blank", "noopener,noreferrer");
     setSent(true);
@@ -103,13 +108,14 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
 
   const label =
     "font-urban-mono text-[length:var(--text-tag)] uppercase tracking-[0.15em] text-store-muted";
+  // Borda de campo com contraste >= 3:1 contra o fundo (WCAG 1.4.11); o foco usa o anel global.
   const field =
-    "mt-1 w-full rounded-[2px] border border-line bg-cream px-3 py-2.5 font-urban-body text-base text-charcoal placeholder:text-store-muted focus:border-espresso focus:outline-none";
+    "mt-1 w-full rounded-[2px] border border-warm bg-cream px-3 py-2.5 font-urban-body text-base text-charcoal placeholder:text-store-muted focus:border-espresso";
 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div data-theme="urban" className="fixed inset-0 z-50 font-urban-body">
+        <ModalDialog onClose={onClose} labelledBy="sacola-titulo" theme={theme}>
           <motion.div
             aria-hidden="true"
             onClick={onClose}
@@ -117,13 +123,9 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-charcoal/50"
+            className="absolute inset-0 bg-black/60"
           />
           <motion.div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sacola-titulo"
             initial={reduceMotion ? { opacity: 0 } : { x: "100%" }}
             animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
             exit={reduceMotion ? { opacity: 0 } : { x: "100%" }}
@@ -133,12 +135,16 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
             className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-cream text-charcoal"
           >
             <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4 lg:h-20 lg:px-6">
-              <h2 id="sacola-titulo" className="font-urban-display text-xl uppercase text-espresso">
+              <h2
+                id="sacola-titulo"
+                ref={titleRef}
+                tabIndex={-1}
+                className="font-urban-display text-xl uppercase text-espresso"
+              >
                 Sacola{" "}
                 <span className="font-urban-mono text-sm font-normal text-store-muted">({count})</span>
               </h2>
               <button
-                ref={closeRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Fechar sacola"
@@ -147,6 +153,10 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
+
+            <p role="status" className="sr-only">
+              {status}
+            </p>
 
             {lines.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
@@ -174,6 +184,7 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
                         const ok = lineAvailable(line, products);
                         const key = `${line.productId}|${line.color}|${line.size}`;
                         const variant = [line.color, line.size].filter(Boolean).join(" · ");
+                        const lineName = [line.productName, variant].filter(Boolean).join(", ");
                         return (
                           <motion.li
                             key={key}
@@ -200,8 +211,8 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
                                 </p>
                                 <button
                                   type="button"
-                                  onClick={() => removeLine(line.productId, line.size, line.color)}
-                                  aria-label={`Remover ${line.productName} ${variant}`}
+                                  onClick={() => removeItem(line)}
+                                  aria-label={`Remover ${lineName}`}
                                   className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-store-muted transition-colors hover:text-terracota"
                                 >
                                   <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -214,24 +225,30 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
                                 </p>
                               )}
                               <div className="mt-auto flex items-end justify-between gap-2 pt-2">
-                                <div className="inline-flex items-center border border-line">
+                                <div className="inline-flex items-center border border-warm">
                                   <button
                                     type="button"
-                                    onClick={() => decrementLine(line.productId, line.size, line.color)}
-                                    aria-label={line.qty === 1 ? `Remover ${line.productName}` : "Diminuir quantidade"}
-                                    className="flex h-10 w-10 items-center justify-center text-espresso hover:bg-sand active:scale-95"
+                                    onClick={() =>
+                                      line.qty === 1
+                                        ? removeItem(line)
+                                        : decrementLine(line.productId, line.size, line.color)
+                                    }
+                                    aria-label={
+                                      line.qty === 1 ? `Remover ${lineName}` : `Diminuir quantidade de ${lineName}`
+                                    }
+                                    className="flex h-11 w-11 items-center justify-center text-espresso hover:bg-sand active:scale-95"
                                   >
                                     <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                                   </button>
-                                  <span className="w-7 text-center font-urban-mono text-sm font-bold tabular-nums">
+                                  <output className="w-8 text-center font-urban-mono text-sm font-bold tabular-nums">
                                     {line.qty}
-                                  </span>
+                                  </output>
                                   <button
                                     type="button"
                                     onClick={() => incrementLine(line.productId, line.size, line.color)}
                                     disabled={line.qty >= MAX_QTY || !ok}
-                                    aria-label="Aumentar quantidade"
-                                    className="flex h-10 w-10 items-center justify-center text-espresso hover:bg-sand active:scale-95 disabled:text-line"
+                                    aria-label={`Aumentar quantidade de ${lineName}`}
+                                    className="flex h-11 w-11 items-center justify-center text-espresso hover:bg-sand active:scale-95 disabled:text-line"
                                   >
                                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                                   </button>
@@ -248,35 +265,66 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
                   </ul>
 
                   <div className="flex flex-col gap-4 py-5">
-                    <label className="block">
-                      <span className={label}>Seu nome (opcional)</span>
+                    <div>
+                      <label htmlFor={`${uid}-nome`} className={label}>
+                        Seu nome (opcional)
+                      </label>
                       <input
+                        id={`${uid}-nome`}
+                        name="nome"
                         type="text"
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         autoComplete="name"
+                        enterKeyHint="next"
                         maxLength={80}
                         className={field}
                       />
-                    </label>
-                    <label className="block">
-                      <span className={label}>Observação (opcional)</span>
+                    </div>
+                    <div>
+                      <label htmlFor={`${uid}-obs`} className={label}>
+                        Observação (opcional)
+                      </label>
                       <textarea
+                        id={`${uid}-obs`}
+                        name="observacao"
                         value={note}
                         onChange={(e) => setNote(e.target.value)}
                         rows={2}
                         maxLength={300}
                         placeholder="Ex.: retirar na loja, entregar após as 18h…"
-                        className={cn(field, "resize-none")}
+                        className={cn(field, "resize-y")}
                       />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={clear}
-                      className="min-h-11 self-start text-xs font-bold uppercase tracking-wider text-store-muted underline underline-offset-4 hover:text-terracota"
-                    >
-                      Esvaziar sacola
-                    </button>
+                    </div>
+                    {confirmClear ? (
+                      <div role="group" aria-label="Confirmar" className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold">Remover todos os itens?</p>
+                        <button
+                          type="button"
+                          onClick={cancelClear}
+                          autoFocus
+                          className="min-h-11 rounded-[2px] border border-espresso px-4 text-xs font-bold uppercase tracking-wider text-espresso hover:bg-sand"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={confirmClearBag}
+                          className="min-h-11 rounded-[2px] bg-terracota px-4 text-xs font-bold uppercase tracking-wider text-cream"
+                        >
+                          Sim, esvaziar
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        ref={clearRef}
+                        type="button"
+                        onClick={() => setConfirmClear(true)}
+                        className="min-h-11 self-start text-xs font-bold uppercase tracking-wider text-store-muted underline underline-offset-4 hover:text-terracota"
+                      >
+                        Esvaziar sacola
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -332,7 +380,7 @@ export function CartDrawer({ open, onClose, products, whatsapp }: CartDrawerProp
               </>
             )}
           </motion.div>
-        </div>
+        </ModalDialog>
       )}
     </AnimatePresence>,
     document.body
