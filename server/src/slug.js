@@ -1,4 +1,4 @@
-export const RESERVED_SLUGS = new Set(["painel", "super", "api", "uploads", "login", "admin", "cadastro", "_next"]);
+export const RESERVED_SLUGS = new Set(["painel", "super", "api", "uploads", "login", "admin", "cadastro", "privacidade", "_next"]);
 
 /** "Loja da Ana & Cia" → "loja-da-ana-cia". */
 export function slugify(name) {

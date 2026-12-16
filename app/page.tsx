@@ -70,6 +70,9 @@ export default function RootPage() {
             Já tenho loja
           </Link>
         </div>
+        <Link href="/privacidade" className="inline-flex min-h-11 w-fit items-center text-sm text-store-muted underline underline-offset-4">
+          Política de Privacidade
+        </Link>
       </main>
     </ThemeScope>
   );
