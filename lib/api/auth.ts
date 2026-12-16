@@ -18,6 +18,17 @@ export async function login(email: string, password: string): Promise<LoginResul
   });
 }
 
+export interface SignupInput {
+  storeName: string;
+  whatsapp: string;
+  email: string;
+  password: string;
+}
+
+/** Autocadastro da loja. Só funciona com o backend real. */
+export const signup = (input: SignupInput) =>
+  apiFetch<LoginResult>("/api/auth/signup", { method: "POST", body: JSON.stringify(input) });
+
 export async function getMe(token: string): Promise<AuthUser> {
   if (USE_MOCK) {
     const storeId = token.replace("mock-token-", "");

@@ -57,6 +57,8 @@ model Store {
   /// Chave da fonte de títulos (ver lib/brand.ts no front).
   fontKey      String?
   active       Boolean    @default(true)
+  /// Loja criada pelo autocadastro: tem teste grátis e é bloqueada por falta de pagamento.
+  selfSignup   Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 

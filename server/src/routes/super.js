@@ -3,16 +3,16 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireSuper } from "../auth.js";
-import { addMonths, getPixSettings, toInvoice, todayBR } from "../billing.js";
+import { addMonths, dateOnly, getPixSettings, toInvoice, todayBR } from "../billing.js";
 import { normalizePixKey } from "../pix.js";
 import { toStore } from "../serialize.js";
+import { RESERVED_SLUGS } from "../slug.js";
+import { PLAN_DESCRIPTION, PLAN_PRICE } from "../subscription.js";
 import { brandSchema, parseBody } from "../validation.js";
 
 /** Painel da Korentech: lojas (clientes), cobranças e Pix de recebimento. */
 export const superRouter = Router();
 superRouter.use(requireSuper);
-
-const RESERVED_SLUGS = new Set(["painel", "super", "api", "uploads", "login", "admin", "_next"]);
 
 const slugSchema = z
   .string()
@@ -184,6 +184,22 @@ superRouter.post("/stores/:id/invoices", async (req, res) => {
   res.status(201).json({ created: data.length });
 });
 
+/** Loja do autocadastro: pagou a mensalidade, já nasce a do mês seguinte. */
+async function createNextInvoice(paid) {
+  const store = await prisma.store.findUnique({ where: { id: paid.storeId }, include: { invoices: true } });
+  if (!store.selfSignup) return;
+  const hasLater = store.invoices.some((i) => i.status !== "CANCELED" && i.dueDate > paid.dueDate);
+  if (hasLater) return;
+  await prisma.invoice.create({
+    data: {
+      storeId: store.id,
+      description: PLAN_DESCRIPTION,
+      amount: PLAN_PRICE,
+      dueDate: addMonths(dateOnly(paid.dueDate), 1),
+    },
+  });
+}
+
 superRouter.patch("/invoices/:id", async (req, res) => {
   const body = parseBody(z.object({ status: z.enum(["PENDING", "PAID", "CANCELED"]) }), req, res);
   if (!body) return;
@@ -193,6 +209,7 @@ superRouter.patch("/invoices/:id", async (req, res) => {
     where: { id: req.params.id },
     data: { status: body.status, paidAt: body.status === "PAID" ? new Date() : null },
   });
+  if (body.status === "PAID" && exists.status !== "PAID") await createNextInvoice(invoice);
   res.json(toInvoice(invoice));
 });
 

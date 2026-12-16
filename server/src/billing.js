@@ -23,6 +23,11 @@ export function toInvoice(i) {
   };
 }
 
+/** "AAAA-MM-DD" + n dias. */
+export function addDays(isoDate, days) {
+  return new Date(Date.parse(isoDate) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 /** "AAAA-MM-DD" + n meses, mantendo o dia (ou o último dia do mês, se não existir). */
 export function addMonths(isoDate, months) {
   const [y, m, d] = isoDate.split("-").map(Number);

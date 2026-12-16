@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { authRouter } from "./routes/auth.js";
+import { signupRouter } from "./routes/signup.js";
 import { publicRouter } from "./routes/public.js";
 import { adminRouter } from "./routes/admin.js";
 import { UPLOAD_DIR, uploadsRouter } from "./routes/uploads.js";
@@ -29,6 +30,7 @@ app.use(
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRouter);
+app.use("/api/auth", signupRouter);
 app.use("/api/public", publicRouter);
 app.use("/api/admin/uploads", uploadsRouter);
 app.use("/api/admin", adminRouter);
