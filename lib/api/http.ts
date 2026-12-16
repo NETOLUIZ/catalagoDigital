@@ -2,11 +2,13 @@ import { API_URL } from "./env";
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -30,7 +32,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   if (!res.ok) {
     const payload = await res.json().catch(() => null);
-    throw new ApiError(payload?.error ?? `Erro na requisição (${res.status})`, res.status);
+    throw new ApiError(payload?.error ?? `Erro na requisição (${res.status})`, res.status, payload?.code);
   }
 
   if (res.status === 204) return undefined as T;
