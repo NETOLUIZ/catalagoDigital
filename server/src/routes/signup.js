@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { signToken } from "../auth.js";
 import { addDays, todayBR } from "../billing.js";
+import { verifyGoogle } from "../google.js";
 import { RESERVED_SLUGS, slugify } from "../slug.js";
 import { PLAN_DESCRIPTION, PLAN_PRICE, TRIAL_DAYS } from "../subscription.js";
 import { parseBody } from "../validation.js";
@@ -28,18 +29,30 @@ const signupSchema = z.object({
     .transform((v) => v.replace(/\D/g, ""))
     .transform((v) => (v.length === 10 || v.length === 11 ? `55${v}` : v))
     .refine((v) => v.length >= 12 && v.length <= 13, "Informe o WhatsApp com DDD"),
-  email: z.string().trim().toLowerCase().email("E-mail inválido"),
-  password: z.string().min(8, "Senha com pelo menos 8 caracteres").max(100),
+  // Com googleCredential, e-mail vem do Google e não há senha.
+  googleCredential: z.string().min(1).max(4096).optional(),
+  email: z.string().trim().toLowerCase().email("E-mail inválido").optional(),
+  password: z.string().min(8, "Senha com pelo menos 8 caracteres").max(100).optional(),
 });
 
 signupRouter.post("/signup", signupLimiter, async (req, res) => {
   const body = parseBody(signupSchema, req, res);
   if (!body) return;
 
-  const emailTaken = () => res.status(409).json({ error: "Esse e-mail já tem conta. Entre pelo painel." });
-  if (await prisma.user.findUnique({ where: { email: body.email } })) return emailTaken();
+  let google = null;
+  if (body.googleCredential) {
+    google = await verifyGoogle(body.googleCredential);
+    if (!google) return res.status(401).json({ error: "Não foi possível confirmar sua conta Google" });
+  } else if (!body.email || !body.password) {
+    return res.status(400).json({ error: "Informe e-mail e senha" });
+  }
+  const email = google ? google.email : body.email;
 
-  const passwordHash = await bcrypt.hash(body.password, 12);
+  const emailTaken = () => res.status(409).json({ error: "Esse e-mail já tem conta. Entre pelo painel." });
+  if (await prisma.user.findUnique({ where: { email } })) return emailTaken();
+
+  const passwordHash = google ? null : await bcrypt.hash(body.password, 12);
+  const googleId = google?.googleId ?? null;
   const base = slugify(body.storeName);
 
   // Endereço repetido vira loja-2, loja-3...; a chave única do banco decide em caso de corrida.
@@ -53,7 +66,7 @@ signupRouter.post("/signup", signupLimiter, async (req, res) => {
           slug,
           whatsapp: body.whatsapp,
           selfSignup: true,
-          users: { create: { email: body.email, passwordHash, role: "OWNER" } },
+          users: { create: { email, passwordHash, googleId, role: "OWNER" } },
           invoices: {
             create: {
               description: PLAN_DESCRIPTION,
@@ -71,7 +84,7 @@ signupRouter.post("/signup", signupLimiter, async (req, res) => {
       });
     } catch (err) {
       if (err?.code !== "P2002") throw err;
-      if (String(err.meta?.target ?? "").includes("email")) return emailTaken();
+      if (/email|googleId/.test(String(err.meta?.target ?? ""))) return emailTaken();
     }
   }
   res.status(409).json({ error: "Escolha outro nome para a loja" });

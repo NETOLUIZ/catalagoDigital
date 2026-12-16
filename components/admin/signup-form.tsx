@@ -4,8 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { signup } from "@/lib/api/auth";
+import { googleLogin, signup } from "@/lib/api/auth";
+import { emailFromCredential } from "@/lib/api/google";
+import { ApiError } from "@/lib/api/http";
 import { useAuthStore } from "@/lib/store/auth-store";
+import { GoogleButton } from "./google-button";
 import { Button, Field, errorMessage, inputClass } from "./ui";
 
 export function SignupForm() {
@@ -18,13 +21,32 @@ export function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [google, setGoogle] = useState<string | null>(null);
+
+  async function onGoogle(credential: string) {
+    setError(null);
+    try {
+      const { token, user } = await googleLogin(credential);
+      setSession(token, user);
+      router.replace("/painel/produtos");
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      if (code === "SIGNUP_REQUIRED") setGoogle(credential);
+      else if (code === "LINK_REQUIRED") setError("Esse e-mail já tem loja. Entre em “Já tenho loja”.");
+      else setError(errorMessage(err));
+    }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const { token, user } = await signup({ storeName: storeName.trim(), whatsapp, email: email.trim(), password });
+      const { token, user } = await signup({
+        storeName: storeName.trim(),
+        whatsapp,
+        ...(google ? { googleCredential: google } : { email: email.trim(), password }),
+      });
       setSession(token, user);
       router.replace("/painel/loja");
     } catch (err) {
@@ -41,6 +63,17 @@ export function SignupForm() {
           Criar minha loja
         </h1>
         <div className="mt-8 flex flex-col gap-4">
+          {google ? (
+            <p role="status" className="border border-line bg-sand/40 p-3 text-sm">
+              Conta Google: <strong className="break-all">{emailFromCredential(google)}</strong>. Falta o nome da loja e o
+              WhatsApp.
+              <button type="button" onClick={() => setGoogle(null)} className="block min-h-11 underline underline-offset-4">
+                Usar e-mail e senha
+              </button>
+            </p>
+          ) : (
+            <GoogleButton onCredential={onGoogle} />
+          )}
           <Field label="Nome da loja">
             {(id) => (
               <input
@@ -71,47 +104,51 @@ export function SignupForm() {
               />
             )}
           </Field>
-          <Field label="E-mail" hint="Será o seu login.">
-            {(id) => (
-              <input
-                id={id}
-                name="email"
-                type="email"
-                autoComplete="username"
-                spellCheck={false}
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-              />
-            )}
-          </Field>
-          <Field label="Crie uma senha" hint="Pelo menos 8 caracteres.">
-            {(id) => (
-              <div className="flex gap-2">
-                <input
-                  id={id}
-                  name="new-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  maxLength={100}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={inputClass}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-line text-espresso hover:bg-sand"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
-              </div>
-            )}
-          </Field>
+          {!google && (
+            <>
+              <Field label="E-mail" hint="Será o seu login.">
+                {(id) => (
+                  <input
+                    id={id}
+                    name="email"
+                    type="email"
+                    autoComplete="username"
+                    spellCheck={false}
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+              </Field>
+              <Field label="Crie uma senha" hint="Pelo menos 8 caracteres.">
+                {(id) => (
+                  <div className="flex gap-2">
+                    <input
+                      id={id}
+                      name="new-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      maxLength={100}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={inputClass}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] border border-line text-espresso hover:bg-sand"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  </div>
+                )}
+              </Field>
+            </>
+          )}
           {error && (
             <p role="alert" className="text-sm font-semibold text-terracota">
               {error}

@@ -46,6 +46,7 @@ TRUST_PROXY=1
 ALLOWED_ORIGINS="https://catalogo.korentech.com.br"
 SUPER_ADMIN_EMAIL="<seu e-mail>"
 SUPER_ADMIN_PASSWORD="<senha 12+>"
+GOOGLE_CLIENT_ID="<Client ID do Google, opcional>"
 ```
 
 `.env.production.local` (raiz) — lido no **build** do Next (mude e rode `npm run build` de novo):
@@ -55,6 +56,7 @@ NEXT_PUBLIC_API_URL=https://api.catalogo.korentech.com.br
 NEXT_PUBLIC_USE_MOCK=false
 NEXT_PUBLIC_SITE_URL=https://catalogo.korentech.com.br
 NEXT_PUBLIC_CONTACT_WHATSAPP=<DDI+DDD+número da Korentech, opcional>
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=<o mesmo GOOGLE_CLIENT_ID, opcional>
 ```
 
 ```bash

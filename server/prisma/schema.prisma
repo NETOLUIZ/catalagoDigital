@@ -71,7 +71,9 @@ model Store {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
-  passwordHash String
+  /// null = conta criada pelo Google, sem senha.
+  passwordHash String?
+  googleId     String?  @unique
   role         Role     @default(OWNER)
   storeId      String?
   store        Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)

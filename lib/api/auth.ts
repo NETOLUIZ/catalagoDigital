@@ -21,13 +21,17 @@ export async function login(email: string, password: string): Promise<LoginResul
 export interface SignupInput {
   storeName: string;
   whatsapp: string;
-  email: string;
-  password: string;
+  email?: string;
+  password?: string;
+  googleCredential?: string;
 }
 
 /** Autocadastro da loja. Só funciona com o backend real. */
 export const signup = (input: SignupInput) =>
   apiFetch<LoginResult>("/api/auth/signup", { method: "POST", body: JSON.stringify(input) });
+
+export const googleLogin = (credential: string, password?: string) =>
+  apiFetch<LoginResult>("/api/auth/google", { method: "POST", body: JSON.stringify({ credential, password }) });
 
 export async function getMe(token: string): Promise<AuthUser> {
   if (USE_MOCK) {
